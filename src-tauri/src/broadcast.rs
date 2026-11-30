@@ -10,6 +10,8 @@ const JAR_URL: &str = "https://github.com/MCXboxBroadcast/Broadcaster/releases/l
 struct Live {
     child: Child,
     lines: Arc<Mutex<VecDeque<String>>>,
+    /// The Microsoft sign-in code, kept apart so a noisy log can never push it out.
+    code: Arc<Mutex<Option<String>>>,
 }
 static LIVE: OnceLock<Mutex<Option<Live>>> = OnceLock::new();
 fn live() -> &'static Mutex<Option<Live>> {
@@ -37,7 +39,7 @@ pub fn broadcast_status(st: State<AppState>) -> Value {
     if !running {
         *g = None;
     }
-    let code = lines.iter().rev().find_map(|l| l.split("enter the code ").nth(1).map(|c| c.split_whitespace().next().unwrap_or("").trim_end_matches('.').to_string()));
+    let code = g.as_ref().and_then(|l| l.code.lock().unwrap().clone());
     json!({ "java": java_ok(), "installed": jar.exists(), "running": running, "code": code, "lines": lines.iter().rev().take(14).rev().collect::<Vec<_>>() })
 }
 
@@ -154,10 +156,20 @@ pub fn broadcast_start(st: State<AppState>, host: String, port: u16, host_name: 
     fs::write(&cfg, patched).map_err(|e| e.to_string())?;
     let mut child = spawn(&d)?;
     let lines = Arc::new(Mutex::new(VecDeque::new()));
+    let code: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     for pipe in [child.stdout.take().map(|s| Box::new(s) as Box<dyn Read + Send>), child.stderr.take().map(|s| Box::new(s) as Box<dyn Read + Send>)].into_iter().flatten() {
         let l = lines.clone();
+        let cd = code.clone();
         thread::spawn(move || {
             for line in BufReader::new(pipe).lines().map_while(Result::ok) {
+                if let Some(c) = line.split("enter the code ").nth(1) {
+                    *cd.lock().unwrap() = Some(c.split_whitespace().next().unwrap_or("").trim_end_matches('.').to_string());
+                }
+                // Java stack traces are noise for the user; keep the line that names the error but not the frames
+                let t = line.trim_start();
+                if t.starts_with("at ") || t.starts_with("Caused by:") || t.starts_with("... ") {
+                    continue;
+                }
                 let mut q = l.lock().unwrap();
                 q.push_back(line.chars().take(300).collect());
                 if q.len() > 60 {
@@ -166,7 +178,7 @@ pub fn broadcast_start(st: State<AppState>, host: String, port: u16, host_name: 
             }
         });
     }
-    *g = Some(Live { child, lines });
+    *g = Some(Live { child, lines, code });
     Ok(())
 }
 

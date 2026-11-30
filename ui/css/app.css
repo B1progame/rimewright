@@ -241,3 +241,8 @@ body.frostmode{animation:frosthue 6s ease-in-out}
 .steps{margin:0 0 12px;padding-left:20px;line-height:1.9}.steps b{color:var(--accent)}
 .plugoff{opacity:.55}
 .modes{display:flex;flex-wrap:wrap;gap:8px}.modes .btn{padding:7px 14px}
+/* ---- console connect: sign-in code and technical log */
+.codebox{text-align:center;padding:18px;border-radius:16px;margin-bottom:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 12%,transparent),color-mix(in srgb,var(--accent2) 12%,transparent));border:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+.codebox>b{font-size:18px;color:var(--accent)}
+.bigcode{font:800 34px/1.2 ui-monospace,Consolas,monospace;letter-spacing:8px;margin:6px 0 12px;color:#fff;text-shadow:0 0 22px color-mix(in srgb,var(--accent) 60%,transparent)}
+.logdet{margin:6px 0 12px}.logdet summary{cursor:pointer;color:var(--mut);font-size:12px;padding:4px 0;user-select:none}.logdet .minilog{max-height:140px;overflow:auto;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:6px}
