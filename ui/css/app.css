@@ -218,3 +218,10 @@ iframe.modframe{position:absolute;inset:50px 0 0 0;width:100%;height:calc(100% -
 body.frostmode{animation:frosthue 6s ease-in-out}
 @keyframes frosthue{0%,100%{filter:none}30%,70%{filter:hue-rotate(75deg) saturate(1.25)}}
 .logo.wob{animation:wob .5s}@keyframes wob{25%{transform:rotate(-14deg) scale(1.15)}75%{transform:rotate(14deg) scale(1.15)}}
+
+/* ---- ai page + md tables */
+.snip{margin:0;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;font:12.5px/1.6 ui-monospace,Consolas,monospace;color:#d5dcec;white-space:pre-wrap;word-break:break-all;user-select:text}
+.aistat{padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--mut)}
+.aistat.ok{background:color-mix(in srgb,#4ade80 14%,transparent);border-color:rgba(74,222,128,.4);color:#86efac}.aistat.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4);color:#fca5a5}
+.promptbox{width:100%;resize:vertical;font:12.5px/1.6 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;color:#d5dcec;padding:12px 14px;box-sizing:border-box}
+.md .mdrow.head{font-weight:700;color:var(--text);border-bottom:2px solid var(--line)}

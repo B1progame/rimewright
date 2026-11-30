@@ -7,7 +7,7 @@
 Claude Code:
 
 ```powershell
-claude mcp add boreal -- "C:\Program Files\Rimewright\rimewright-mcp.exe"
+claude mcp add rimewright -- "C:\Program Files\Rimewright\rimewright-mcp.exe"
 ```
 
 Any other client: add a stdio server whose command is the path to `rimewright-mcp.exe`.
@@ -29,7 +29,7 @@ Any other client: add a stdio server whose command is the path to `rimewright-mc
 
 ## Suggested prompt
 
-> Use the boreal MCP server. Scaffold a mod called `world-map` (kind both) that renders a top-down map of the loaded chunks every second and shows it on its live page. Build it, install it, restart the server and check the logs. Do not say it works until the live page shows an image.
+> Use the rimewright MCP server. Scaffold a mod called `world-map` (kind both) that renders a top-down map of the loaded chunks every second and shows it on its live page. Build it, install it, restart the server and check the logs. Do not say it works until the live page shows an image.
 
 ## Safety
 

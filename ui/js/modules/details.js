@@ -11,19 +11,20 @@
     .replace(/\[([^\]]*)\]\((?!https:)[^)\s]*\)/g, '$1')
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)_([^_]+)_(?=\W|$)/g, '$1<i>$2</i>');
   B.markdown = (src) => {
-    const lines = String(src || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n'); const out = []; let list = null, code = null, para = [];
+    const lines = String(src || '').replace(/\r/g, '').replace(/<!--[\s\S]*?-->/g, '').split('\n'); const out = []; let list = null, code = null, para = [], inTable = false;
     const flush = () => { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } };
     const endList = () => { if (list) { out.push('</' + list + '>'); list = null; } };
     for (const raw of lines) {
       if (code !== null) { if (/^```/.test(raw)) { out.push('<pre><code>' + B.esc(code.join('\n')) + '</code></pre>'); code = null; } else code.push(raw); continue; }
       if (/^```/.test(raw)) { flush(); endList(); code = []; continue; }
       let m;
+      if (!/^\s*\|/.test(raw)) inTable = false;
       if ((m = /^(#{1,4})\s+(.*)$/.exec(raw))) { flush(); endList(); out.push(`<h${m[1].length + 1}>${inline(m[2])}</h${m[1].length + 1}>`); }
       else if ((m = /^\s*[-*]\s+(.*)$/.exec(raw))) { flush(); if (list !== 'ul') { endList(); out.push('<ul>'); list = 'ul'; } out.push('<li>' + inline(m[1]) + '</li>'); }
       else if ((m = /^\s*\d+\.\s+(.*)$/.exec(raw))) { flush(); if (list !== 'ol') { endList(); out.push('<ol>'); list = 'ol'; } out.push('<li>' + inline(m[1]) + '</li>'); }
       else if ((m = /^>\s?(.*)$/.exec(raw))) { flush(); endList(); out.push('<blockquote>' + inline(m[1]) + '</blockquote>'); }
       else if (/^\s*(-{3,}|\*{3,})\s*$/.test(raw)) { flush(); endList(); out.push('<hr>'); }
-      else if (/^\s*\|/.test(raw)) { flush(); endList(); if (!/^\s*\|[\s:|-]+\|\s*$/.test(raw)) out.push('<div class="mdrow">' + raw.trim().replace(/^\||\|$/g, '').split('|').map((c) => '<span>' + inline(c.trim()) + '</span>').join('') + '</div>'); }
+      else if (/^\s*\|/.test(raw)) { flush(); endList(); const first = !inTable; inTable = true; if (!/^\s*\|[\s:|-]+\|\s*$/.test(raw)) out.push('<div class="mdrow' + (first ? ' head' : '') + '">' + raw.trim().replace(/^\||\|$/g, '').split('|').map((c) => '<span>' + inline(c.trim()) + '</span>').join('') + '</div>'); }
       else if (!raw.trim()) { flush(); endList(); }
       else { endList(); para.push(raw.trim().replace(/<[^>]+>/g, '')); }
     }

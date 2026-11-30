@@ -373,3 +373,59 @@ pub fn allow_firewall(st: State<AppState>) -> Result<(), String> {
     Command::new("powershell.exe").args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &ps]).creation_flags(CREATE_NO_WINDOW).spawn().map_err(|e| e.to_string())?;
     Ok(())
 }
+
+// ------------------------------------------------------------------ AI / MCP page
+fn mcp_exe() -> PathBuf {
+    std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("rimewright-mcp.exe"))).unwrap_or_else(|| PathBuf::from("rimewright-mcp.exe"))
+}
+
+#[tauri::command]
+pub fn mcp_info() -> Value {
+    let p = mcp_exe();
+    json!({ "path": p.to_string_lossy(), "exists": p.exists() })
+}
+
+/// Starts the MCP server hidden, performs the real handshake and lists its tools. Proves the exe works before the user wires it into an AI client.
+#[tauri::command]
+pub fn mcp_test() -> Result<Value, String> {
+    let p = mcp_exe();
+    if !p.exists() {
+        return Err("rimewright-mcp.exe was not found next to the app.".into());
+    }
+    let mut child = Command::new(&p).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).creation_flags(CREATE_NO_WINDOW).spawn().map_err(|e| e.to_string())?;
+    let mut stdin = child.stdin.take().ok_or("no stdin")?;
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    thread::spawn(move || {
+        for l in BufReader::new(stdout).lines().map_while(Result::ok) {
+            if tx.send(l).is_err() {
+                break;
+            }
+        }
+    });
+    let _ = writeln!(stdin, "{}", json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize", "params": { "protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": { "name": "rimewright-selftest", "version": "1" } } }));
+    let _ = writeln!(stdin, "{}", json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+    let _ = writeln!(stdin, "{}", json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }));
+    let _ = stdin.flush();
+    let mut tools: Vec<String> = vec![];
+    let mut server = String::new();
+    let deadline = Instant::now() + Duration::from_secs(6);
+    while Instant::now() < deadline && tools.is_empty() {
+        if let Ok(line) = rx.recv_timeout(Duration::from_millis(300)) {
+            if let Ok(v) = serde_json::from_str::<Value>(&line) {
+                if v["id"] == 1 {
+                    server = format!("{} {}", v["result"]["serverInfo"]["name"].as_str().unwrap_or(""), v["result"]["serverInfo"]["version"].as_str().unwrap_or(""));
+                }
+                if v["id"] == 2 {
+                    tools = v["result"]["tools"].as_array().map(|a| a.iter().filter_map(|t| t["name"].as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+                }
+            }
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
+    if tools.is_empty() {
+        return Err("The MCP server did not answer in time.".into());
+    }
+    Ok(json!({ "server": server.trim(), "tools": tools }))
+}

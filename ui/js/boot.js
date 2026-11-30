@@ -4,7 +4,7 @@
   B.applyAppearance({ ...B.cfg });
 
   const nav = document.getElementById('nav'), stage = document.getElementById('stage');
-  const sections = { dashboard: 'PLAY', worlds: 'PLAY', mods: 'MODS', plugins: 'MODS', pages: 'MODS', terminal: 'SERVER', stats: 'SERVER', settings: 'APP', about: 'APP' };
+  const sections = { dashboard: 'PLAY', worlds: 'PLAY', mods: 'MODS', plugins: 'MODS', pages: 'MODS', ai: 'SERVER', terminal: 'SERVER', stats: 'SERVER', settings: 'APP', about: 'APP' };
   const mods = [...B.modules].sort((a, b) => a.order - b.order);
   const pages = {}, btns = {};
   let current = null, dyn = [], ind;
@@ -45,7 +45,7 @@
       const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') + (it.id === 'about' && B.updateInfo && B.updateInfo.newer ? '<span class="tag">UPDATE</span>' : '') });
       nav.append(b); btns[it.id] = b;
     });
-    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.0'))));
+    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.1'))));
     const cn = current && current.startsWith('mod:') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current;
     if (cn && btns[cn]) place(cn); else if (current) go(mods[0].id, true);
   }
