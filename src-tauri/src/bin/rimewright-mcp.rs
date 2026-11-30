@@ -161,7 +161,11 @@ fn tools() -> Value {
         t("studio_status", "Server phase, tick state (mode, rate, mspt), players and selected world.", json!({}), &[]),
         t("studio_logs", "Server console output since a log index (use the last 'n' you saw; 0 = everything buffered).", json!({ "since": { "type": "integer" } }), &[]),
         t("studio_command", "Run a server console command (for example 'btick freeze', 'list', 'say hi').", json!({ "cmd": { "type": "string" } }), &["cmd"]),
-        t("server_start", "Start the Bedrock server.", json!({}), &[]),
+        t("server_start", "Start the Bedrock server. Optional world: select that world first (server must be stopped). Without it the world that is currently selected in Rimewright starts, which may be the user's permanent world: prefer lab_start for tests.", json!({ "world": { "type": "string" } }), &[]),
+        t("worlds_list", "List the worlds of the Rimewright server, which one is selected, and which are protected from AI tools.", json!({}), &[]),
+        t("world_create", "Create a new world (made on the next start). Defaults: creative, easy. Use for disposable test worlds.", json!({ "name": { "type": "string" }, "gamemode": { "type": "string" }, "difficulty": { "type": "string" }, "seed": { "type": "string" } }), &["name"]),
+        t("world_select", "Select the world the server loads next. Only works while the server is stopped and not for protected worlds.", json!({ "name": { "type": "string" } }), &["name"]),
+        t("lab_start", "Start a fresh disposable lab world: creates lab-<time>, selects it and starts the server. Never touches an existing world. Use this for tests.", json!({ "gamemode": { "type": "string" }, "difficulty": { "type": "string" } }), &[]),
         t("server_stop", "Stop the Bedrock server gracefully.", json!({}), &[]),
         t("server_restart", "Stop, wait and start the server (needed to load or unload plugins).", json!({}), &[]),
         t("mods_list", "List Studio mods with built/installed state.", json!({}), &[]),
@@ -184,7 +188,17 @@ fn call(name: &str, a: &Value) -> Result<String, String> {
             Ok(lines.join("\n"))
         }
         "studio_command" => admin_post("command", json!({ "cmd": a["cmd"] })).map(|v| v.to_string()),
-        "server_start" => admin_post("server", json!({ "action": "start" })).map(|v| v.to_string()),
+        "server_start" => admin_post("server", match a["world"].as_str() { Some(w) => json!({ "action": "start", "world": w }), None => json!({ "action": "start" }) }).map(|v| v.to_string()),
+        "worlds_list" => admin_get("worlds").map(|v| v.to_string()),
+        "world_create" => admin_post("world", json!({ "action": "create", "name": a["name"], "gamemode": a["gamemode"].as_str().unwrap_or("creative"), "difficulty": a["difficulty"].as_str().unwrap_or("easy"), "seed": a["seed"].as_str().unwrap_or("") })).map(|v| v.to_string()),
+        "world_select" => admin_post("world", json!({ "action": "select", "name": a["name"] })).map(|v| v.to_string()),
+        "lab_start" => {
+            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+            let name = format!("lab-{stamp}");
+            admin_post("world", json!({ "action": "create", "name": name, "gamemode": a["gamemode"].as_str().unwrap_or("creative"), "difficulty": a["difficulty"].as_str().unwrap_or("easy"), "seed": "" }))
+                .and_then(|_| admin_post("server", json!({ "action": "start", "world": name })))
+                .map(|_| format!("Started disposable world {name}. Stop the server when done; the world stays in the worlds list."))
+        }
         "server_stop" => admin_post("server", json!({ "action": "stop" })).map(|v| v.to_string()),
         "server_restart" => {
             admin_post("server", json!({ "action": "stop" }))?;

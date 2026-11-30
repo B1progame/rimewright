@@ -68,6 +68,8 @@ struct Config {
     auto_update_install: bool,
     consoles: Value,
     require_packs: bool,
+    /// World names the AI tools (MCP) may not select. Starting the selected world is still allowed.
+    ai_protected_worlds: Vec<String>,
 }
 
 fn first_existing(cands: &[&str]) -> String {
@@ -114,6 +116,7 @@ impl Default for Config {
             auto_update_install: true,
             consoles: json!({}),
             require_packs: false,
+            ai_protected_worlds: vec![],
         }
     }
 }
@@ -818,6 +821,71 @@ fn create_world(st: State<AppState>, name: String, seed: String, gamemode: Strin
     drop(cfg);
     save_cfg(&st);
     Ok(w)
+}
+
+// ---- world control for the MCP server (list, create a disposable lab world, select one)
+pub fn admin_worlds(st: &AppState) -> Value {
+    let cfg = st.cfg.lock().unwrap().clone();
+    let inst = instance_dir(&cfg, &st.data_dir);
+    let mut worlds: Vec<Value> = vec![];
+    if let Ok(rd) = fs::read_dir(inst.join("worlds")) {
+        for e in rd.flatten() {
+            if e.path().join("level.dat").exists() {
+                let folder = e.file_name().to_string_lossy().to_string();
+                worlds.push(json!({ "name": folder, "exists": true, "protected": cfg.ai_protected_worlds.contains(&folder), "selected": folder == cfg.level_name }));
+            }
+        }
+    }
+    for n in cfg.new_worlds.iter().filter(|n| !inst.join("worlds").join(&n.name).exists()) {
+        worlds.push(json!({ "name": n.name, "exists": false, "pending": true, "protected": false, "selected": n.name == cfg.level_name, "gamemode": n.gamemode, "difficulty": n.difficulty }));
+    }
+    json!({ "selected": cfg.level_name, "protected": cfg.ai_protected_worlds, "worlds": worlds })
+}
+
+pub fn admin_create_world(st: &AppState, name: &str, seed: &str, gamemode: &str, difficulty: &str) -> Result<Value, String> {
+    let name = name.trim().to_string();
+    if name.is_empty() || name.len() > 40 || name.chars().any(|c| "\\/:*?\"<>|".contains(c)) {
+        return Err("World names need 1-40 characters without \\ / : * ? \" < > |".into());
+    }
+    if !["survival", "creative", "adventure"].contains(&gamemode) || !["peaceful", "easy", "normal", "hard"].contains(&difficulty) {
+        return Err("gamemode must be survival|creative|adventure and difficulty peaceful|easy|normal|hard".into());
+    }
+    let mut cfg = st.cfg.lock().unwrap();
+    let inst = instance_dir(&cfg, &st.data_dir);
+    if cfg.new_worlds.iter().any(|w| w.name == name) || inst.join("worlds").join(&name).exists() {
+        return Err("A world with that name already exists.".into());
+    }
+    let w = NewWorld { id: format!("w{}", now_secs()), name: name.clone(), seed: seed.to_string(), gamemode: gamemode.to_string(), difficulty: difficulty.to_string(), created: now_secs() };
+    cfg.new_worlds.push(w);
+    drop(cfg);
+    save_cfg(st);
+    Ok(json!({ "name": name, "note": "created on the next server start" }))
+}
+
+/// Selecting changes what the server loads next, so it is refused while the server runs and for protected worlds.
+pub fn admin_select_world(st: &AppState, name: &str) -> Result<(), String> {
+    if st.core.lock().unwrap().phase != "stopped" {
+        return Err("Stop the server first: the world can only be changed while it is stopped.".into());
+    }
+    {
+        let cfg = st.cfg.lock().unwrap();
+        if cfg.ai_protected_worlds.iter().any(|p| p == name) {
+            return Err(format!("World \"{name}\" is protected from AI tools (ai_protected_worlds in config.json). Create a lab world instead."));
+        }
+        let inst = instance_dir(&cfg, &st.data_dir);
+        if !inst.join("worlds").join(name).join("level.dat").exists() && !cfg.new_worlds.iter().any(|w| w.name == name) {
+            return Err(format!("No world called \"{name}\". Use worlds_list, or world_create first."));
+        }
+    }
+    let mut cfg = st.cfg.lock().unwrap();
+    if let Some(w) = cfg.new_worlds.iter().find(|w| w.name == name).cloned() {
+        cfg.gamemode = w.gamemode;
+        cfg.difficulty = w.difficulty;
+    }
+    cfg.level_name = name.to_string();
+    drop(cfg);
+    save_cfg(st);
+    Ok(())
 }
 
 #[tauri::command]

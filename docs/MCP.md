@@ -20,6 +20,9 @@ Any other client: add a stdio server whose command is the path to `rimewright-mc
 | `studio_logs` | console output since a log index |
 | `studio_command` | run a server console command |
 | `server_start` / `server_stop` / `server_restart` | control the server (restart is needed to load plugins) |
+| `worlds_list` / `world_create` / `world_select` | see which world the server will load, create a disposable world, switch (server must be stopped; worlds named in `ai_protected_worlds` in `config.json` cannot be selected) |
+| `lab_start` | one call: create a fresh `lab-<time>` world, select it and start the server. Use this for tests so the permanent world is never touched |
+| `server_start` with `world` | select that world, then start |
 | `mods_list` | Studio mods with built / installed state |
 | `mod_scaffold` | create a mod from the template (`kind`: plugin, page or both) |
 | `mod_build` | run the mod's `build.ps1` (clang-cl, CMake, Ninja; hidden), returns the output tail |

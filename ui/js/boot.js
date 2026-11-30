@@ -45,7 +45,7 @@
       const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') + (it.id === 'about' && B.updateInfo && B.updateInfo.newer ? '<span class="tag">UPDATE</span>' : '') });
       nav.append(b); btns[it.id] = b;
     });
-    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.4'))));
+    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.5'))));
     const cn = current && (current.startsWith('mod:') || current === 'tick') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current;
     if (cn && btns[cn]) place(cn); else if (current) go(mods[0].id, true);
   }

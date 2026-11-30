@@ -151,8 +151,20 @@ pub fn start(app: AppHandle, state: AppState) {
                             Ok(json!({ "ok": send_line(&core, &cmd) }))
                         }
                     }
+                    ("GET", "worlds") => Ok(admin_worlds(&state)),
+                    ("POST", "world") => match v["action"].as_str().unwrap_or("") {
+                        "create" => admin_create_world(&state, v["name"].as_str().unwrap_or(""), v["seed"].as_str().unwrap_or(""), v["gamemode"].as_str().unwrap_or("creative"), v["difficulty"].as_str().unwrap_or("easy")),
+                        "select" => admin_select_world(&state, v["name"].as_str().unwrap_or("")).map(|_| json!({ "ok": true, "selected": v["name"] })),
+                        _ => Err("action must be create or select".into()),
+                    },
                     ("POST", "server") => match v["action"].as_str().unwrap_or("") {
-                        "start" => start_inner(app.clone(), &state).map(|_| json!({ "ok": true })),
+                        "start" => {
+                            let selected = match v["world"].as_str() {
+                                Some(w) => admin_select_world(&state, w),
+                                None => Ok(()),
+                            };
+                            selected.and_then(|_| start_inner(app.clone(), &state)).map(|_| json!({ "ok": true }))
+                        }
                         "stop" => {
                             send_line(&core, "stop");
                             Ok(json!({ "ok": true }))
