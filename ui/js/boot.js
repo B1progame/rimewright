@@ -42,7 +42,7 @@
         if (it.sec === 'APP') nav.append(h('div', { class: 'navgap' }));
         nav.append(h('div', { class: 'navsec' }, it.sec)); return;
       }
-      const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') });
+      const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') + (it.id === 'about' && B.updateInfo && B.updateInfo.newer ? '<span class="tag">UPDATE</span>' : '') });
       nav.append(b); btns[it.id] = b;
     });
     nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.2.0'))));
@@ -79,6 +79,15 @@
   B.addAction({ title: 'Open mods folder', hint: 'Action', run: async () => B.invoke('open_path', { path: await B.invoke('mods_dir_path') }) });
 
   await loadDynamic();
+  // Look for a new version once at startup. Nothing is downloaded or installed without a click in About.
+  if (B.cfg.auto_update_check !== false) {
+    setTimeout(async () => {
+      try {
+        const r = await B.invoke('check_update');
+        if (r && r.newer) { B.updateInfo = r; buildNav(); B.toast(`Rimewright ${r.latest} is available. Open About to install it.`); }
+      } catch (e) { /* offline or no release: stay quiet */ }
+    }, 4000);
+  }
   const saved = localStorage.getItem('page');
   requestAnimationFrame(() => go(saved && btns[saved] ? saved : mods[0].id, true));
   try { (await B.invoke('get_logs', { since: 0 })).forEach((l) => B.emit('log', l)); } catch (e) {}

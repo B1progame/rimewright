@@ -3,6 +3,7 @@
   const VERSION = '0.2.0';
   const feat = (ic, t, d) => h('div', { class: 'feat' }, h('div', { class: 'fi' }, ic), h('div', {}, h('b', {}, t), h('div', { class: 'muted small' }, d)));
 
+  let doCheck = null;
   B.register({
     id: 'about', title: 'About', order: 99, bottom: true,
     icon: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
@@ -23,6 +24,7 @@
         } catch (e) { upd.textContent = String(e); }
         btn.disabled = false;
       } }, 'Check for updates');
+      doCheck = () => btn.click();
       window.__TAURI__.event.listen('update-progress', (e) => {
         const p = e.payload; if (p.finished) { prog.style.display = 'none'; B.toast(p.error ? 'Update failed: ' + p.error : 'Installer started. Follow the installer to finish the update.', !!p.error); return; }
         prog.firstChild.style.width = p.total ? Math.round((p.done / p.total) * 100) + '%' : '40%';
@@ -45,6 +47,6 @@
             h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn', onclick: async () => B.invoke('open_path', { path: await B.invoke('mods_dir_path') }) }, 'Open mods folder')))),
         h('div', { class: 'card', style: 'margin-top:14px' }, h('h3', {}, 'Credits'), h('div', { class: 'muted small' }, 'Built with Rust and Tauri. Server runtime by Endstone. Boreal tick plugin and Studio by B1progame. Minecraft is a trademark of Mojang AB; this project is not affiliated with Mojang or Microsoft.')));
     },
-    show() {},
+    show() { if (B.updateInfo && B.updateInfo.newer && doCheck) doCheck(); },
   });
 })();

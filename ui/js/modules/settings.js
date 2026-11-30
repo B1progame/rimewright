@@ -38,7 +38,7 @@
         h('div', { class: 'card' }, h('b', {}, 'Appearance'), h('label', { class: 'f' }, 'Window material (see-through)'), mat,
           h('div', { class: 'muted small', style: 'margin-top:6px' }, 'Acrylic blurs your wallpaper and the apps behind the window. Mica tints with your wallpaper colour.'),
           h('label', { class: 'f' }, 'Acrylic tint strength'), tint, h('label', { class: 'f' }, 'Panel opacity (lower = more see-through)'), pan,
-          h('label', { class: 'f' }, 'Accent colour'), sw, toggle('Animations', 'animations', 'Aurora background and motion effects')),
+          h('label', { class: 'f' }, 'Accent colour'), sw, toggle('Animations', 'animations', 'Aurora background and motion effects'), toggle('Check for updates on startup', 'auto_update_check', 'Looks at GitHub once at startup. Nothing is installed without your click')),
         h('div', { class: 'card' }, h('b', {}, 'Server'), h('div', { class: 'row' }, field('Port', num('port', 1024, 65000)), field('Max players', num('max_players', 1, 200))),
           h('div', { class: 'row' }, field('Game mode', sel('gamemode', [['survival', 'Survival'], ['creative', 'Creative'], ['adventure', 'Adventure']])), field('Difficulty', sel('difficulty', [['peaceful', 'Peaceful'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']]))),
           field('View distance', num('view_distance', 4, 32)), toggle('Xbox sign-in required', 'online_mode', 'Turn off for offline LAN play'), toggle('Allow list', 'allow_list'), toggle('Stop the server when closing the app', 'stop_on_exit'),

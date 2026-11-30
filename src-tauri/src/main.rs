@@ -62,6 +62,7 @@ struct Config {
     enabled_mods: Vec<String>,
     update_repo: String,
     tick_affects_player: bool,
+    auto_update_check: bool,
 }
 
 fn first_existing(cands: &[&str]) -> String {
@@ -104,6 +105,7 @@ impl Default for Config {
             enabled_mods: vec![],
             update_repo: "B1progame/rimewright".into(),
             tick_affects_player: true,
+            auto_update_check: true,
         }
     }
 }
