@@ -431,3 +431,46 @@ pub fn scan_bedrock_packs() -> Vec<Value> {
     out.sort_by(|a, b| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()));
     out
 }
+
+// ------------------------------------------------------------------ details pages (local text and GitHub README)
+fn safe_repo(r: &str) -> bool {
+    let p: Vec<&str> = r.split('/').collect();
+    p.len() == 2 && p.iter().all(|s| !s.is_empty() && s.len() < 100 && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
+}
+
+#[tauri::command]
+pub fn mod_details(st: State<AppState>, id: String) -> Result<Value, String> {
+    let cfg = st.cfg.lock().unwrap().clone();
+    let dir = mods_dir(&cfg, &st.data_dir);
+    let mdir = fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).find(|p| read_manifest(p).map(|m| m["id"].as_str() == Some(&id)).unwrap_or(false)).ok_or("Mod not found")?;
+    let m = read_manifest(&mdir).unwrap();
+    let rel = m["readme"].as_str().unwrap_or("README.md");
+    let local = if rel.contains("..") || rel.contains(':') || rel.starts_with('/') || rel.starts_with('\\') { None } else { fs::read_to_string(mdir.join(rel)).ok() };
+    let repo = m["repo"].as_str().filter(|r| safe_repo(r)).map(|s| s.to_string());
+    Ok(json!({ "id": id, "name": m["name"], "version": m["version"], "author": m["author"], "description": m["description"], "repo": repo, "details": m["details"], "readme": local,
+        "permissions": m["permissions"], "plugin": m["plugin"], "path": mdir.to_string_lossy() }))
+}
+
+#[tauri::command]
+pub fn fetch_readme(repo: String) -> Result<Value, String> {
+    if !safe_repo(&repo) {
+        return Err("Invalid repository name.".into());
+    }
+    let url = format!("https://api.github.com/repos/{repo}/readme");
+    let r = ureq::get(&url).set("User-Agent", "rimewright").set("Accept", "application/vnd.github.raw").timeout(Duration::from_secs(12)).call().map_err(|e| match e {
+        ureq::Error::Status(404, _) => "This repository has no README (or it is private).".to_string(),
+        e => format!("Could not reach GitHub: {e}"),
+    })?;
+    let mut text = r.into_string().map_err(|e| e.to_string())?;
+    text.truncate(400_000);
+    Ok(json!({ "text": text, "url": format!("https://github.com/{repo}") }))
+}
+
+#[tauri::command]
+pub fn open_url(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/") || url.contains(['"', ' ', '^', '&', '|', '<', '>']) {
+        return Err("Only GitHub links can be opened from here.".into());
+    }
+    let _ = Command::new("explorer.exe").arg(url).creation_flags(CREATE_NO_WINDOW).spawn();
+    Ok(())
+}

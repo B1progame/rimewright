@@ -1,6 +1,6 @@
 (function () {
   const B = Boreal, h = B.h;
-  const VERSION = '0.2.0';
+  const VERSION = '0.3.0';
   const feat = (ic, t, d) => h('div', { class: 'feat' }, h('div', { class: 'fi' }, ic), h('div', {}, h('b', {}, t), h('div', { class: 'muted small' }, d)));
 
   let doCheck = null;

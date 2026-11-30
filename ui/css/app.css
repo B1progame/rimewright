@@ -203,3 +203,18 @@ iframe.modframe{position:absolute;inset:50px 0 0 0;width:100%;height:calc(100% -
 .empty-hub{grid-column:1/-1;text-align:center;padding:40px 24px}
 .modbar{position:absolute;left:0;right:0;top:0;height:42px;display:flex;align-items:center;gap:14px}
 @media (max-width:900px){.grid.g4{grid-template-columns:1fr 1fr}.grid.g2b{grid-template-columns:1fr}}
+
+/* ---- details / markdown */
+.md{line-height:1.65;color:#d5dcec;max-width:860px}.md h2,.md h3,.md h4,.md h5{margin:1.3em 0 .4em;color:var(--text);line-height:1.25}.md>:first-child{margin-top:0}
+.md h2{font-size:22px;padding-bottom:.3em;border-bottom:1px solid var(--line)}.md h3{font-size:18px}.md p{margin:.6em 0}
+.md code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;font:12.5px ui-monospace,Consolas,monospace;color:var(--accent)}
+.md pre{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto}.md pre code{background:none;color:#d5dcec;padding:0}
+.md a{color:var(--accent);cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.md img{max-width:100%;border-radius:10px}.md blockquote{margin:.8em 0;padding:4px 14px;border-left:3px solid var(--accent);color:var(--mut)}
+.md ul,.md ol{padding-left:22px}.md hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
+.md .mdrow{display:flex;gap:16px;padding:6px 0;border-bottom:1px solid var(--line)}.md .mdrow span{flex:1}
+/* ---- frost easter egg */
+#frost{position:fixed;inset:0;pointer-events:none;z-index:9999}
+body.frostmode{animation:frosthue 6s ease-in-out}
+@keyframes frosthue{0%,100%{filter:none}30%,70%{filter:hue-rotate(75deg) saturate(1.25)}}
+.logo.wob{animation:wob .5s}@keyframes wob{25%{transform:rotate(-14deg) scale(1.15)}75%{transform:rotate(14deg) scale(1.15)}}

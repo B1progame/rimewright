@@ -20,7 +20,7 @@
   B.palette = () => {
     if (open) return; open = true;
     const root = document.getElementById('pal');
-    const all = [...B.modules.map((m) => ({ title: 'Go to ' + m.title, hint: 'Page', icon: m.icon, run: () => B.go(m.id) })), ...B.actions];
+    const all = [...B.modules.filter((m) => !m.hidden).map((m) => ({ title: 'Go to ' + m.title, hint: 'Page', icon: m.icon, run: () => B.go(m.id) })), ...B.actions];
     let sel = 0, shown = all;
     const list = h('div', { class: 'list' });
     const input = h('input', { placeholder: 'Type a page or action...', autofocus: true });
@@ -42,6 +42,30 @@
   };
   document.getElementById('searchBtn').onclick = () => B.palette();
   window.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); B.palette(); } });
+
+  // ---------- easter egg: click the logo 7 times (or type "rime" anywhere) for a few seconds of frost
+  const frost = () => {
+    if (document.getElementById('frost')) return;
+    const cv = h('canvas', { id: 'frost' }); document.body.append(cv);
+    const w = (cv.width = innerWidth), ht = (cv.height = innerHeight), g = cv.getContext('2d');
+    const flakes = Array.from({ length: 140 }, () => ({ x: Math.random() * w, y: -Math.random() * ht, r: 1 + Math.random() * 3.2, v: 1 + Math.random() * 2.4, d: Math.random() * 6 }));
+    const t0 = performance.now();
+    document.body.classList.add('frostmode');
+    B.toast('You found the frost. Rimewright is named after the ice that grows on a wright\'s tools overnight.');
+    (function tick(t) {
+      const age = t - t0; g.clearRect(0, 0, w, ht);
+      g.globalAlpha = Math.max(0, Math.min(1, (6200 - age) / 1200));
+      flakes.forEach((f) => { f.y += f.v; f.x += Math.sin(f.d + age / 700) * 0.8; if (f.y > ht + 6) { f.y = -6; f.x = Math.random() * w; } g.fillStyle = '#e6fbff'; g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill(); });
+      if (age < 6400) requestAnimationFrame(tick); else { cv.remove(); document.body.classList.remove('frostmode'); }
+    })(t0);
+  };
+  let clicks = 0, last = 0, typed = '';
+  document.getElementById('appLogo').addEventListener('click', (e) => {
+    const now = Date.now(); clicks = now - last < 700 ? clicks + 1 : 1; last = now;
+    e.currentTarget.classList.remove('wob'); void e.currentTarget.offsetWidth; e.currentTarget.classList.add('wob');
+    if (clicks >= 7) { clicks = 0; frost(); }
+  });
+  window.addEventListener('keydown', (e) => { if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.key.length !== 1) return; typed = (typed + e.key.toLowerCase()).slice(-4); if (typed === 'rime') { typed = ''; frost(); } });
 
   window.__TAURI__.event.listen('studio-toast', (e) => B.toast(e.payload));
   window.__TAURI__.event.listen('mods-changed', () => B.emit('modschanged'));

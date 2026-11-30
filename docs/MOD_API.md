@@ -9,7 +9,10 @@ Mods live in the mods folder (default `BENJI/APPS/Boreal/Mods`, changeable in Se
 | `id` | lowercase letters, digits, `-` `_` |
 | `name`, `version`, `author`, `description` | shown in the Mods page |
 | `plugin` | optional: file name of an Endstone plugin DLL in the mod folder. Enabling the mod copies it into the server's `plugins` folder; disabling moves it aside |
-| `page` | optional: HTML page (relative path) shown in the sidebar under **YOUR MODS** |
+| `page` | optional: HTML page (relative path). Listed in the **Pages** tab and opened inside the app |
+| `repo` | optional: `owner/name` of a GitHub repository. The mod's **Details** page gets a *GitHub README* tab and an *Open on GitHub* button |
+| `readme` | optional: markdown file in the mod folder shown on the Details page (default `README.md`) |
+| `details` | optional: markdown text shown on the Details page, for a custom description without extra files |
 | `permissions` | `events` (default), `console` (page may run server commands) |
 
 ## Local HTTP API

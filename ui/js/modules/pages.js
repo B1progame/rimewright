@@ -18,6 +18,7 @@
     withPage.forEach((x) => list.append(h('div', { class: 'card pcard hover' + (x.enabled ? '' : ' off'), onclick: () => x.enabled ? B.go('mod:' + x.id) : B.toast('Enable "' + (x.name || x.id) + '" in Mods first.') },
       h('div', { class: 'pbadge' }, (x.name || x.id).slice(0, 1).toUpperCase()),
       h('div', { class: 'grow' }, h('div', { class: 'nm' }, x.name || x.id), h('div', { class: 'muted small' }, x.description || 'No description'), h('div', { class: 'muted small', style: 'margin-top:6px' }, 'v' + (x.version || '?') + (x.enabled ? '' : '  -  disabled'))),
+      h('button', { class: 'btn fit', onclick: (e) => { e.stopPropagation(); B.openDetails({ modId: x.id, from: 'pages' }); } }, 'Details'),
       h('div', { class: 'go', html: B.svg('<path d="M5 12h14M13 6l6 6-6 6"/>') }))));
   }
 

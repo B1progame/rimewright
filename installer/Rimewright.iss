@@ -3,7 +3,7 @@
 #define AppName "Rimewright"
 #define AppVersion GetEnv("BOREAL_VERSION")
 #if AppVersion == ""
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #define BuildDir GetEnv("BOREAL_BUILD_DIR")
 #if BuildDir == ""

@@ -18,6 +18,7 @@
       h('div', { class: 'grow' }, h('div', { class: 'nm' }, (m.name || m.id) + '  ', h('span', { class: 'muted small' }, 'v' + (m.version || '?') + (m.author ? ' by ' + m.author : ''))),
         h('div', { class: 'muted small' }, m.description || 'No description'),
         h('div', { style: 'margin-top:4px' }, m.plugin ? h('span', { class: 'chip' }, m.installed ? 'plugin installed' : 'plugin: ' + m.plugin) : null, m.page ? h('span', { class: 'chip' }, 'live page') : null, ...(m.permissions || []).map((p) => h('span', { class: 'chip', style: 'background:rgba(255,255,255,.07);color:var(--mut)' }, p)))),
+      h('button', { class: 'btn fit', onclick: () => B.openDetails({ modId: m.id, from: 'mods' }) }, 'Details'),
       toggle(m.enabled, async (on, cb) => {
         try { await B.invoke('set_studio_mod_enabled', { id: m.id, enabled: on }); B.toast(on ? `${m.name || m.id} enabled. Restart the server to load its plugin.` : `${m.name || m.id} disabled.`); B.emit('modschanged'); }
         catch (e) { cb.checked = !on; B.toast(String(e), true); }

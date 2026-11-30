@@ -28,7 +28,7 @@
   }
 
   function items() {
-    const all = mods.map((m) => ({ id: m.id, title: m.title, icon: m.icon, section: sections[m.id] || 'MORE', bottom: m.bottom }));
+    const all = mods.filter((m) => !m.hidden).map((m) => ({ id: m.id, title: m.title, icon: m.icon, section: sections[m.id] || 'MORE', bottom: m.bottom }));
     const out = []; const order = ['PLAY', 'MODS', 'YOUR MODS', 'SERVER', 'APP', 'MORE'];
     const pool = [...all];
     order.forEach((s) => { const g = pool.filter((x) => x.section === s); if (g.length) { out.push({ sec: s }); g.forEach((x) => out.push(x)); } });
@@ -45,8 +45,8 @@
       const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') + (it.id === 'about' && B.updateInfo && B.updateInfo.newer ? '<span class="tag">UPDATE</span>' : '') });
       nav.append(b); btns[it.id] = b;
     });
-    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.2.0'))));
-    const cn = current && current.startsWith('mod:') ? 'pages' : current;
+    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.0'))));
+    const cn = current && current.startsWith('mod:') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current;
     if (cn && btns[cn]) place(cn); else if (current) go(mods[0].id, true);
   }
 
@@ -55,7 +55,7 @@
   function go(id, force) {
     if (current === id && !force) return;
     current = id;
-    const navId = id.startsWith('mod:') ? 'pages' : id;
+    const navId = id.startsWith('mod:') ? 'pages' : id === 'details' ? (B.detailsFrom || 'plugins') : id;
     Object.keys(btns).forEach((k) => btns[k].classList.toggle('on', k === navId));
     Object.keys(pages).forEach((k) => pages[k].classList.toggle('on', k === id));
     place(navId);
@@ -68,7 +68,7 @@
     } else { const m = mods.find((q) => q.id === id); if (m && m.show) m.show(); }
     localStorage.setItem('page', id);
   }
-  window.addEventListener('resize', () => current && place(current.startsWith('mod:') ? 'pages' : current));
+  window.addEventListener('resize', () => current && place(current.startsWith('mod:') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current));
   B.on('modschanged', loadDynamic);
 
   B.addAction({ title: 'Start server', hint: 'Action', run: () => B.call('server_start').catch(() => {}) });
@@ -91,6 +91,6 @@
     }, 4000);
   }
   const saved = localStorage.getItem('page');
-  requestAnimationFrame(() => go(saved && btns[saved] ? saved : mods[0].id, true));
+  requestAnimationFrame(() => go(saved && (btns[saved]) ? saved : mods[0].id, true));
   try { (await B.invoke('get_logs', { since: 0 })).forEach((l) => B.emit('log', l)); } catch (e) {}
 })();

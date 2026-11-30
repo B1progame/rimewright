@@ -994,7 +994,7 @@ fn main() {
             get_config, save_config, detect, install_server, install_boreal, server_start, server_stop, server_send, tick_cmd, get_logs,
             list_worlds, scan_bedrock_worlds, import_world, create_world, select_world, open_path, list_plugins, import_plugin, remove_plugin, set_material,
             packs::import_pack, packs::list_packs, packs::set_pack_enabled, packs::remove_pack, packs::list_studio_mods, packs::set_studio_mod_enabled,
-            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
+            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::mod_details, packs::fetch_readme, packs::open_url, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
         ])
         .run(tauri::generate_context!())
         .expect("error while running Rimewright");
