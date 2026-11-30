@@ -3,7 +3,7 @@
   const B = Boreal, h = B.h;
   const ICON = '<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h3M9.5 10.5v3"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17" cy="13" r=".6"/>';
   const DEFAULT_HOSTS = ['geo.hivebedrock.network', 'hivebedrock.network', 'play.inpvp.net', 'mco.lbsg.net', 'mco.mineplex.com', 'mco.cubecraft.net', 'play.galaxite.net'];
-  let c, status, serversBox, ipText, timer = null, refs = {};
+  let c, status, serversBox, ipText, timer = null, refs = {}, bc = {};
 
   const defaults = () => ({ enabled: false, hosts: DEFAULT_HOSTS.slice(), upstream: '1.1.1.1', ip: '', lobby: true, title: 'Server list', message: 'Pick a server to join.', show_stay: true, stay: 'Stay on this server', allow_custom: true, servers: [] });
   const load = () => { c = Object.assign(defaults(), B.cfg.consoles || {}); };
@@ -15,6 +15,24 @@
     ipText.textContent = s.ip || 'unknown';
     status.className = 'aistat' + (s.running ? ' ok' : '');
     status.textContent = s.running ? `Running. ${s.redirected} console lookups redirected to this PC, ${s.forwarded} other lookups passed on.` + (s.last.length ? '  Last: ' + s.last[s.last.length - 1] : '') : 'Redirect service is off.';
+  }
+
+
+  // ---- "Add Friend" method (MCXboxBroadcast)
+  async function bcRefresh() {
+    let s; try { s = await B.invoke('broadcast_status'); } catch (e) { return; }
+    bc.s = s;
+    if (!bc.box) return;
+    bc.box.innerHTML = '';
+    const say = (t, cls) => bc.box.append(h('div', { class: 'aistat ' + (cls || ''), style: 'margin-bottom:8px' }, t));
+    if (!s.java) say('Java 17 or newer is needed for this method. Install it (for example from adoptium.net), then reopen this page.', 'bad');
+    else if (!s.installed) say('Not installed yet. It is a free open-source program (MCXboxBroadcast, GPL-3.0) that Rimewright downloads from GitHub once when you click Install.');
+    else if (s.running) say(s.code ? `Sign in: open microsoft.com/link on any device and enter the code ${s.code}. Use the separate Microsoft account your friends will add.` : 'Running. Once signed in, your friends add that account on Xbox Live and see it in their Friends tab.', 'ok');
+    else say('Installed. Press Start to broadcast.');
+    if (s.running && s.lines.length) bc.box.append(h('pre', { class: 'snip', style: 'max-height:150px' }, s.lines.join(String.fromCharCode(10))));
+    bc.install.style.display = s.java && !s.installed ? '' : 'none';
+    bc.start.style.display = s.installed && !s.running ? '' : 'none';
+    bc.stop.style.display = s.running ? '' : 'none';
   }
 
   async function toggleDns(on, cb) {
@@ -55,6 +73,13 @@
       const ip = h('input', { value: c.ip, placeholder: 'leave empty: detected automatically', oninput: () => (c.ip = ip.value.trim()) });
       const title = h('input', { value: c.title, oninput: () => (c.title = title.value) });
       const msg = h('input', { value: c.message, oninput: () => (c.message = msg.value) });
+      bc.box = h('div', {});
+      const bcHost = h('input', { value: c.bc_host || '', placeholder: 'leave empty: this PC', oninput: () => (c.bc_host = bcHost.value.trim()) });
+      const bcPort = h('input', { type: 'number', value: c.bc_port || (B.cfg.port || 19132), oninput: () => (c.bc_port = Number(bcPort.value) || 19132) });
+      bc.install = h('button', { class: 'btn fit primary', onclick: async (e) => { e.target.disabled = true; e.target.textContent = 'Downloading...'; try { await B.invoke('broadcast_install'); } catch (er) { B.toast(String(er), true); } } }, 'Install broadcaster');
+      bc.start = h('button', { class: 'btn fit primary', onclick: async () => { await save(); try { await B.invoke('broadcast_start', { host: c.bc_host || ipText.textContent, port: c.bc_port || (B.cfg.port || 19132), hostName: c.title || 'Rimewright', worldName: 'Join to open the server list' }); B.toast('Broadcaster started. Sign in with the code shown here.'); } catch (er) { B.toast(String(er), true); } bcRefresh(); } }, 'Start');
+      bc.stop = h('button', { class: 'btn fit danger', onclick: async () => { await B.invoke('broadcast_stop'); bcRefresh(); } }, 'Stop');
+      window.__TAURI__.event.listen('broadcast-progress', (e) => { const p = e.payload; if (p.finished) { if (p.error) B.toast(p.error, true); else B.toast('Broadcaster installed.'); bc.install.textContent = 'Install broadcaster'; bc.install.disabled = false; bcRefresh(); } else if (p.total) bc.install.textContent = 'Downloading ' + Math.round((p.done / p.total) * 100) + '%'; });
       const dnsSw = sw('Redirect console players to this PC', 'Starts a small DNS service for your home network. Off by default.', () => c.enabled, (v) => toggleDns(v, dnsSw.querySelector('input')));
       root.append(
         B.pageHeader(ICON, 'Console Connect', 'Let PlayStation, Xbox and Switch players join any server, even though consoles cannot type an address.'),
@@ -67,6 +92,11 @@
             h('li', {}, 'Start Minecraft, open ', h('b', {}, 'Play > Servers'), ' and join one of the featured servers (for example The Hive).'),
             h('li', {}, 'You arrive on your server and a list opens. Pick a server, or type any address. You are sent there.')),
           h('div', { class: 'muted small' }, 'This PC must be on and on the same network as the console. Your Minecraft account on the console is used as normal, no extra account is needed.')),
+        h('div', { class: 'card', style: 'margin-bottom:14px' }, h('div', { class: 'l muted small', style: 'margin-bottom:10px' }, 'OPTION B  -  JOIN FROM THE FRIENDS TAB (NO DNS CHANGE)'),
+          h('div', { class: 'muted small', style: 'margin-bottom:10px' }, 'Works like the "Add Friend" method of BedrockConnect. A separate Microsoft account (create a free one just for this) shows your server in the Friends tab of everyone who adds it. They press Join Game, land on your server and get the server list. Use an extra account, not your main one: Microsoft may dislike tools that act like a game client.'),
+          h('div', { class: 'row' }, h('div', { class: 'grow' }, h('label', { class: 'f' }, 'Address friends connect to'), bcHost), h('div', { style: 'max-width:120px' }, h('label', { class: 'f' }, 'Port'), bcPort)),
+          h('div', { class: 'muted small', style: 'margin:6px 0 10px' }, 'At home the address of this PC works. For friends outside your home use your public address or a domain and forward the port in your router.'),
+          bc.box, h('div', { class: 'row' }, bc.install, bc.start, bc.stop, h('button', { class: 'btn fit', onclick: () => B.invoke('broadcast_open_folder') }, 'Open folder'))),
         h('div', { class: 'card', style: 'margin-bottom:14px' }, h('div', { class: 'l muted small', style: 'margin-bottom:10px' }, '3  -  THE SERVER LIST PLAYERS SEE'),
           sw('Show the list when a player joins', 'Everyone can also type /servers', () => c.lobby, (v) => (c.lobby = v)),
           serversBox, h('div', { class: 'row', style: 'margin:4px 0 12px' }, h('button', { class: 'btn fit', onclick: () => { c.servers.push({ name: '', host: '', port: 19132 }); drawServers(); } }, 'Add a server')),
@@ -80,6 +110,6 @@
           h('div', { class: 'muted small', style: 'margin-top:8px' }, 'Changes apply the next time you turn the redirect on.'), h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn fit', onclick: async () => { await save(); B.toast('Saved.'); } }, 'Save'))));
       drawServers();
     },
-    show() { load(); refresh(); clearInterval(timer); timer = setInterval(() => { if (document.getElementById('page-consoles').classList.contains('on')) refresh(); else clearInterval(timer); }, 2000); },
+    show() { load(); refresh(); bcRefresh(); clearInterval(timer); timer = setInterval(() => { if (document.getElementById('page-consoles').classList.contains('on')) { refresh(); bcRefresh(); } else clearInterval(timer); }, 2000); },
   });
 })();

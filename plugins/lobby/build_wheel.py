@@ -6,7 +6,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 HERE = Path(__file__).parent
 out = Path(sys.argv[1] if len(sys.argv) > 1 else HERE)
 name = f"endstone_rimewright_lobby-{VERSION}-py3-none-any.whl"

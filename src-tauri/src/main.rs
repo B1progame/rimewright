@@ -18,6 +18,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
+mod broadcast;
 mod dns;
 mod net;
 mod packs;
@@ -66,6 +67,7 @@ struct Config {
     auto_update_check: bool,
     auto_update_install: bool,
     consoles: Value,
+    require_packs: bool,
 }
 
 fn first_existing(cands: &[&str]) -> String {
@@ -111,6 +113,7 @@ impl Default for Config {
             auto_update_check: true,
             auto_update_install: true,
             consoles: json!({}),
+            require_packs: false,
         }
     }
 }
@@ -406,6 +409,7 @@ fn write_properties(cfg: &Config, inst: &Path, level_seed: Option<&str>) -> Resu
         ("server-portv6".into(), (cfg.port as u32 + 1).to_string()),
         ("view-distance".into(), cfg.view_distance.to_string()),
         ("tick-distance".into(), "4".into()),
+        ("texturepack-required".into(), cfg.require_packs.to_string()),
     ];
     if let Some(seed) = level_seed {
         want.push(("level-seed".into(), seed.to_string()));
@@ -1031,8 +1035,14 @@ fn main() {
             get_config, save_config, detect, install_server, install_boreal, server_start, server_stop, server_send, tick_cmd, get_logs,
             list_worlds, scan_bedrock_worlds, import_world, create_world, select_world, open_path, list_plugins, import_plugin, remove_plugin, set_material,
             packs::import_pack, packs::list_packs, packs::set_pack_enabled, packs::remove_pack, packs::list_studio_mods, packs::set_studio_mod_enabled,
-            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::mod_details, dns::dns_start, dns::dns_stop, dns::dns_status, dns::lobby_apply, dns::lobby_installed, set_plugin_enabled, packs::open_mod_window, packs::mod_settings_get, packs::mod_settings_set, packs::fetch_readme, packs::open_url, net::mcp_info, net::mcp_test, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
+            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::mod_details, broadcast::broadcast_status, broadcast::broadcast_install, broadcast::broadcast_start, broadcast::broadcast_stop, broadcast::broadcast_open_folder, dns::dns_start, dns::dns_stop, dns::dns_status, dns::lobby_apply, dns::lobby_installed, set_plugin_enabled, packs::open_mod_window, packs::mod_settings_get, packs::mod_settings_set, packs::fetch_readme, packs::open_url, net::mcp_info, net::mcp_test, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Rimewright");
+        .build(tauri::generate_context!())
+        .expect("error while building Rimewright")
+        .run(|_app, event| {
+            if let tauri::RunEvent::Exit = event {
+                broadcast::kill();
+                dns::dns_stop();
+            }
+        });
 }

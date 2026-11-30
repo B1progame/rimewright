@@ -196,8 +196,8 @@ pub fn dns_status() -> Value {
 }
 
 // ---- lobby plugin (server list shown to players who join) ----
-static LOBBY_WHL: &[u8] = include_bytes!("../assets/endstone_rimewright_lobby-0.1.0-py3-none-any.whl");
-const LOBBY_FILE: &str = "endstone_rimewright_lobby-0.1.0-py3-none-any.whl";
+static LOBBY_WHL: &[u8] = include_bytes!("../assets/endstone_rimewright_lobby-0.2.0-py3-none-any.whl");
+const LOBBY_FILE: &str = "endstone_rimewright_lobby-0.2.0-py3-none-any.whl";
 
 fn plugins_dir(st: &AppState) -> PathBuf {
     let cfg = st.cfg.lock().unwrap().clone();

@@ -3,7 +3,7 @@
 #define AppName "Rimewright"
 #define AppVersion GetEnv("BOREAL_VERSION")
 #if AppVersion == ""
-  #define AppVersion "0.3.3"
+  #define AppVersion "0.3.4"
 #endif
 #define BuildDir GetEnv("BOREAL_BUILD_DIR")
 #if BuildDir == ""
@@ -14,7 +14,10 @@
 AppId={{7C0B3E52-5A1D-4F5B-9B1E-2D6A8C4F10B1}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=B1progame
+AppPublisher=B1progame (aka Benji)
+VersionInfoCompany=B1progame (aka Benji)
+VersionInfoDescription=Rimewright Setup
+AppCopyright=Copyright (c) B1progame (aka Benji)
 AppPublisherURL=https://github.com/B1progame/rimewright
 AppSupportURL=https://github.com/B1progame/rimewright/issues
 DefaultDirName={autopf}\Rimewright

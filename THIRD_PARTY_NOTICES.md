@@ -12,6 +12,8 @@ Rimewright is MIT licensed (see `LICENSE`). It includes or builds on the followi
 | Rust crates (serde, sysinfo, ureq, tiny_http, zip, sha2, base64 ...) | backend | MIT and/or Apache-2.0 | see `src-tauri/Cargo.lock` |
 | Microsoft Edge WebView2 | web view (system component, not bundled) | Microsoft license | https://developer.microsoft.com/microsoft-edge/webview2 |
 | Inno Setup | builds the installer (not included in it) | Inno Setup license | https://jrsoftware.org/isinfo.php |
+| MCXboxBroadcast (optional, downloaded by the user on request, never bundled) | "Join from the Friends tab" method of Console Connect, run as a separate program | GPL-3.0 | https://github.com/MCXboxBroadcast/Broadcaster |
+| BedrockConnect (idea and DNS method) | Console Connect follows the same approach; no code is used | GPL-3.0 | https://github.com/Pugmatt/BedrockConnect |
 
 The Boreal tick plugin is an independent implementation inspired by [ForestOfLight/Boreal](https://github.com/ForestOfLight/Boreal).
 
