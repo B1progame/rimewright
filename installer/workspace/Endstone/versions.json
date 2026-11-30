@@ -1,0 +1,28 @@
+{
+  "current": "1.26.65",
+  "supported": [
+    {
+      "minecraft": "1.26.65.1",
+      "folder": "1.26.65",
+      "bds_build_id": 53624742,
+      "bds_branch": "r/26_u6",
+      "bds_sha256": "1DD638CA380B1F30156A814E7BF568932F04F977B504601817961F782609DC4E",
+      "endstone": "0.11.16",
+      "boreal": {
+        "version": "0.4.x",
+        "hook_sites_rva": {
+          "Timer::advanceTime": "0x143e3d0",
+          "Level::tick": "0x7bb3d0",
+          "LevelChunk::tickImpl": "0x3122a00",
+          "CircuitSceneGraph::update": "0x31e70e0",
+          "WeatherManager::updateWeather": "0x11c2e00",
+          "ECS entity-system tick (mode 0)": "0x304c730",
+          "ECS run-one-system": "0x23748f0"
+        },
+        "projectile_mover_fingerprint_rva": "0xae5cf20"
+      }
+    }
+  ],
+  "upgrade_playbook": "STRUCTURE.md section 3",
+  "redstoneparity_prerequisites": "STRUCTURE.md section 4"
+}

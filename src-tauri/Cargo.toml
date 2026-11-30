@@ -1,0 +1,42 @@
+[package]
+name = "rimewright"
+version = "0.2.0"
+description = "Rimewright - modern server launcher and tick-control suite for Minecraft Bedrock"
+edition = "2021"
+default-run = "rimewright"
+license = "MIT"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+window-vibrancy = "0.6"
+sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+sha2 = "0.10"
+base64 = "0.22"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+tiny_http = "0.12"
+ureq = { version = "2", features = ["json"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[[bin]]
+name = "rimewright"
+path = "src/main.rs"
+
+[[bin]]
+name = "rimewright-mcp"
+path = "src/bin/rimewright-mcp.rs"

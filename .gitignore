@@ -1,0 +1,7 @@
+/src-tauri/target/
+/src-tauri/gen/
+/dist/
+*.log
+node_modules/
+
+/.cargo/
