@@ -3,7 +3,7 @@
   const B = Boreal, h = B.h;
   const ICON = '<rect x="3" y="7" width="18" height="10" rx="5"/><path d="M8 12h3M9.5 10.5v3"/><circle cx="15.5" cy="11" r=".6"/><circle cx="17" cy="13" r=".6"/>';
   const DEFAULT_HOSTS = ['geo.hivebedrock.network', 'hivebedrock.network', 'play.inpvp.net', 'mco.lbsg.net', 'mco.mineplex.com', 'mco.cubecraft.net', 'play.galaxite.net'];
-  let c, status, serversBox, ipText, timer = null, bc = {}, tab = 'dns', tabs = {}, seg;
+  let c, status, serversBox, ipText, timer = null, bc = {}, tab = 'dns', tabs = {}, seg, packsBox;
 
   const defaults = () => ({ enabled: false, hosts: DEFAULT_HOSTS.slice(), upstream: '1.1.1.1', ip: '', lobby: true, title: 'Server list', message: 'Pick a server to join.', show_stay: true, stay: 'Stay on this server', allow_custom: true, servers: [] });
   const load = () => { c = Object.assign(defaults(), B.cfg.consoles || {}); };
@@ -60,6 +60,23 @@
     bc.install.style.display = s.java && !s.installed ? '' : 'none';
     bc.start.style.display = s.installed && !s.running ? '' : 'none';
     bc.stop.style.display = s.running ? '' : 'none';
+  }
+
+  // ---- packs the server sends to console players
+  const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  async function drawPacks() {
+    if (!packsBox) return;
+    let d; try { d = await B.invoke('list_packs'); } catch (e) { return; }
+    packsBox.innerHTML = '';
+    if (!d.items.length) packsBox.append(h('div', { class: 'empty' }, 'No packs imported yet. Import a .mcpack, .mcaddon or .zip on the Mods page (Packs tab), then switch it on here.'));
+    d.items.slice().sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'resource' ? -1 : 1)).forEach((p) => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = p.enabled;
+      cb.onchange = async () => { try { await B.invoke('set_pack_enabled', { uuid: p.uuid, enabled: cb.checked }); B.toast(cb.checked ? `"${p.name}" is sent to players. ${B.stats.phase === 'running' ? 'Restart the server to apply.' : 'Applies when the server starts.'}` : `"${p.name}" is no longer sent.`); } catch (e) { cb.checked = !cb.checked; B.toast(String(e), true); } };
+      const big = p.size > 30 * 1048576;
+      packsBox.append(h('div', { class: 'card plug', style: 'padding:10px 14px;margin-bottom:8px' }, h('div', { class: 'ic' }, p.kind === 'behavior' ? 'BP' : 'RP'),
+        h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name), h('div', { class: 'muted small' }, `${p.kind === 'behavior' ? 'Behavior pack' : 'Resource pack'}  -  ${mb(p.size)}${big ? '  -  large: slow first download on a console' : ''}`)),
+        h('label', { class: 'switch', style: 'flex:none' }, cb, h('span', { class: 'tg' }))));
+    });
   }
 
   async function toggleDns(on, cb) {
@@ -140,12 +157,20 @@
           h('label', { class: 'f' }, 'List title'), title, h('label', { class: 'f' }, 'Message'), msg,
           h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn fit primary', onclick: apply }, 'Save and install the server list'))));
 
-      seg = h('div', { class: 'seg', style: 'margin-bottom:14px;max-width:560px' },
-        h('button', { 'data-t': 'dns', onclick: () => setTab('dns') }, 'Way 1: DNS'), h('button', { 'data-t': 'friends', onclick: () => setTab('friends') }, 'Way 2: Friends tab'), h('button', { 'data-t': 'list', onclick: () => setTab('list') }, 'Server list'));
-      root.append(B.pageHeader(ICON, 'Console Connect', 'Let PlayStation, Xbox and Switch players join any server, even though consoles cannot type an address.'), seg, tabs.dns, tabs.friends, tabs.list);
+      packsBox = h('div', {});
+      const reqSw = (() => { const cb = h('input', { type: 'checkbox' }); cb.checked = !!B.cfg.require_packs; cb.onchange = async () => { B.cfg.require_packs = cb.checked; try { await B.invoke('save_config', { cfg: { ...B.cfg } }); B.toast(cb.checked ? 'Players must accept the packs. Applies when the server starts.' : 'Packs are optional for players. Applies when the server starts.'); } catch (e) { B.toast(String(e), true); } }; return h('label', { class: 'switch' }, h('div', {}, h('div', {}, 'Players must accept the packs'), h('div', { class: 'muted small', style: 'max-width:520px' }, 'On: a console player who declines the download cannot join. Off: they can join without the packs.')), cb, h('span', { class: 'tg' })); })();
+      tabs.packs = h('div', {},
+        card('PACKS FOR CONSOLE PLAYERS',
+          h('div', { class: 'muted small', style: 'margin-bottom:12px' }, 'A console cannot install packs itself, but it can receive them from a server. Switch a pack on here and every player who joins this server, including PlayStation, Xbox and Switch, is asked to download it automatically. No file handling on the console.'),
+          reqSw, h('div', { style: 'height:14px' }), packsBox,
+          h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn fit', onclick: () => B.go('mods') }, 'Import packs'), h('button', { class: 'btn fit', onclick: () => drawPacks() }, 'Refresh')),
+          h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Good to know: players who are sent on to another server get the packs of that server instead of these. Packs apply to the selected world and need a server restart. Some pack features may be limited on consoles, and very large packs download slowly.')));
+      seg = h('div', { class: 'seg', style: 'margin-bottom:14px;max-width:760px' },
+        h('button', { 'data-t': 'dns', onclick: () => setTab('dns') }, 'Way 1: DNS'), h('button', { 'data-t': 'friends', onclick: () => setTab('friends') }, 'Way 2: Friends tab'), h('button', { 'data-t': 'list', onclick: () => setTab('list') }, 'Server list'), h('button', { 'data-t': 'packs', onclick: () => { setTab('packs'); drawPacks(); } }, 'Console packs'));
+      root.append(B.pageHeader(ICON, 'Console Connect', 'Let PlayStation, Xbox and Switch players join any server, even though consoles cannot type an address.'), seg, tabs.dns, tabs.friends, tabs.list, tabs.packs);
       drawServers();
       let saved = 'dns'; try { saved = localStorage.getItem('consolesTab') || 'dns'; } catch (e) { /* ignore */ }
-      setTab(tabs[saved] ? saved : 'dns');
+      setTab(tabs[saved] ? saved : 'dns'); if (tab === 'packs') drawPacks();
     },
     show() { load(); refresh(); bcRefresh(); clearInterval(timer); timer = setInterval(() => { if (document.getElementById('page-consoles').classList.contains('on')) { refresh(); bcRefresh(); } else clearInterval(timer); }, 2000); },
   });

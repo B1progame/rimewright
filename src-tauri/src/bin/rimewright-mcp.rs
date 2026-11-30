@@ -245,6 +245,8 @@ fn main() {
                 })
             }
             "ping" => Some(json!({})),
+            "resources/list" => Some(json!({ "resources": [] })),
+            "prompts/list" => Some(json!({ "prompts": [] })),
             _ => None,
         };
         if let (Some(id), Some(r)) = (id, result) {

@@ -178,6 +178,13 @@ pub fn list_packs(st: State<AppState>) -> Value {
     list_packs_inner(&st)
 }
 
+fn dir_size(dir: &Path, depth: usize) -> u64 {
+    if depth > 8 {
+        return 0;
+    }
+    fs::read_dir(dir).map(|rd| rd.flatten().map(|e| match e.metadata() { Ok(m) if m.is_dir() => dir_size(&e.path(), depth + 1), Ok(m) => m.len(), _ => 0 }).sum()).unwrap_or(0)
+}
+
 pub fn list_packs_inner(st: &AppState) -> Value {
     let cfg = st.cfg.lock().unwrap().clone();
     let inst = instance_dir(&cfg, &st.data_dir);
@@ -190,7 +197,7 @@ pub fn list_packs_inner(st: &AppState) -> Value {
             }
         }
     }
-    json!({ "world": cfg.level_name, "items": packs.iter().map(|p| json!({ "uuid": p.uuid, "name": p.name, "version": p.version, "kind": p.kind, "enabled": enabled.contains_key(&p.uuid) })).collect::<Vec<_>>() })
+    json!({ "world": cfg.level_name, "items": packs.iter().map(|p| json!({ "uuid": p.uuid, "name": p.name, "version": p.version, "kind": p.kind, "enabled": enabled.contains_key(&p.uuid), "size": dir_size(&inst.join(if p.kind == "behavior" { "behavior_packs" } else { "resource_packs" }).join(&p.folder), 0) })).collect::<Vec<_>>(), "require_packs": cfg.require_packs })
 }
 
 #[tauri::command]
