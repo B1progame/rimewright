@@ -37,3 +37,13 @@ Any other client: add a stdio server whose command is the path to `rimewright-mc
 ## Safety
 
 The admin endpoints used by this server need a separate admin secret that only lives in `%APPDATA%\dev.boreal.studio\api.json`; it is never passed to mods. Any program running as your Windows user can read that file, the same trust level as the app itself.
+
+## When the AI app says "Transport closed"
+The AI app keeps its connection to the MCP program from the moment it started. Updating Rimewright replaces that program, so the old connection ends. Restart the AI app (or reconnect the server in its MCP settings) after every Rimewright update.
+
+If the tools answer "Rimewright is not running" although the app is open, the AI app started the MCP server without the usual Windows variables. Rimewright 0.3.8 and newer look in USERPROFILE too. You can also set the data folder explicitly (Codex `config.toml`, forward slashes are fine):
+
+```toml
+[mcp_servers.rimewright.env]
+RIMEWRIGHT_DATA = 'C:/Users/<you>/AppData/Roaming/dev.boreal.studio'
+```
