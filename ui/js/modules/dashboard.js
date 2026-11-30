@@ -120,7 +120,7 @@
               h('div', { class: 'qgrid' },
                 quick(I.worlds, 'Worlds', () => B.go('worlds')), quick(I.mods, 'Mods', () => B.go('mods')),
                 quick(I.pages, 'Pages', () => B.go('pages')), quick(I.term, 'Terminal', () => B.go('terminal')),
-                quick(I.folder, 'Mods folder', async () => B.invoke('open_path', { path: await B.invoke('mods_dir_path') })))),
+                quick(I.folder, 'Mods folder', async () => { try { await B.invoke('open_path', { path: await B.invoke('mods_dir_path') }); } catch (e) { B.toast('Could not open the mods folder.'); } }))),
             h('div', { class: 'card' }, h('div', { class: 'l muted small', style: 'margin-bottom:10px' }, 'YOUR SETUP'),
               h('div', { class: 'srow' }, h('span', {}, 'Mods enabled'), refs.mcount),
               h('div', { class: 'srow' }, h('span', {}, 'Mod pages'), refs.gcount),
