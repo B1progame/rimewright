@@ -4,7 +4,7 @@
   B.applyAppearance({ ...B.cfg });
 
   const nav = document.getElementById('nav'), stage = document.getElementById('stage');
-  const sections = { dashboard: 'PLAY', worlds: 'PLAY', mods: 'MODS', plugins: 'MODS', terminal: 'SERVER', stats: 'SERVER', settings: 'APP', about: 'APP' };
+  const sections = { dashboard: 'PLAY', worlds: 'PLAY', mods: 'MODS', plugins: 'MODS', pages: 'MODS', terminal: 'SERVER', stats: 'SERVER', settings: 'APP', about: 'APP' };
   const mods = [...B.modules].sort((a, b) => a.order - b.order);
   const pages = {}, btns = {};
   let current = null, dyn = [], ind;
@@ -30,7 +30,7 @@
   function items() {
     const all = mods.map((m) => ({ id: m.id, title: m.title, icon: m.icon, section: sections[m.id] || 'MORE', bottom: m.bottom }));
     const out = []; const order = ['PLAY', 'MODS', 'YOUR MODS', 'SERVER', 'APP', 'MORE'];
-    const pool = [...all, ...dyn];
+    const pool = [...all];
     order.forEach((s) => { const g = pool.filter((x) => x.section === s); if (g.length) { out.push({ sec: s }); g.forEach((x) => out.push(x)); } });
     return out;
   }
@@ -46,7 +46,8 @@
       nav.append(b); btns[it.id] = b;
     });
     nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.2.0'))));
-    if (current && btns[current]) place(current); else if (current) go(mods[0].id, true);
+    const cn = current && current.startsWith('mod:') ? 'pages' : current;
+    if (cn && btns[cn]) place(cn); else if (current) go(mods[0].id, true);
   }
 
   function place(id) { const b = btns[id]; if (!b) return; ind.style.top = b.offsetTop + 'px'; ind.style.height = b.offsetHeight + 'px'; }
@@ -54,19 +55,20 @@
   function go(id, force) {
     if (current === id && !force) return;
     current = id;
-    Object.keys(btns).forEach((k) => btns[k].classList.toggle('on', k === id));
+    const navId = id.startsWith('mod:') ? 'pages' : id;
+    Object.keys(btns).forEach((k) => btns[k].classList.toggle('on', k === navId));
     Object.keys(pages).forEach((k) => pages[k].classList.toggle('on', k === id));
-    place(id);
+    place(navId);
     if (id.startsWith('mod:')) {
       const x = dyn.find((d) => d.id === id), p = pages[id];
       if (x && !p.querySelector('iframe')) {
         const url = `http://127.0.0.1:${apiInfo.port}/mods/${encodeURIComponent(x.mod.id)}/${x.mod.page}?token=${apiInfo.token}&mod=${encodeURIComponent(x.mod.id)}`;
-        p.append(h('iframe', { class: 'modframe', src: url }));
+        p.append(h('div', { class: 'modbar' }, h('button', { class: 'btn fit', onclick: () => go('pages') }, '← Pages'), h('b', {}, x.title)), h('iframe', { class: 'modframe', src: url }));
       }
     } else { const m = mods.find((q) => q.id === id); if (m && m.show) m.show(); }
     localStorage.setItem('page', id);
   }
-  window.addEventListener('resize', () => current && place(current));
+  window.addEventListener('resize', () => current && place(current.startsWith('mod:') ? 'pages' : current));
   B.on('modschanged', loadDynamic);
 
   B.addAction({ title: 'Start server', hint: 'Action', run: () => B.call('server_start').catch(() => {}) });

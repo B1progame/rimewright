@@ -96,7 +96,7 @@
         h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn primary fit', onclick: async () => {
           const sel = await window.__TAURI__.dialog.open({ multiple: true, filters: tab === 'studio' ? [{ name: 'Mod archive', extensions: ['zip'] }] : [{ name: 'Minecraft packs', extensions: ['mcpack', 'mcaddon', 'zip'] }] });
           if (sel) importFiles(Array.isArray(sel) ? sel : [sel]);
-        } }, 'Choose files...'), tab === 'studio' || true ? h('button', { class: 'btn fit', onclick: async () => { const sel = await window.__TAURI__.dialog.open({ directory: true }); if (sel) importFiles([sel]); } }, 'Choose folder...'), h('button', { class: 'btn fit', onclick: importFromMinecraft }, 'Import from Minecraft...') : null));
+        } }, 'Choose files...'), h('button', { class: 'btn fit', onclick: async () => { const sel = await window.__TAURI__.dialog.open({ directory: true }); if (sel) importFiles([sel]); } }, 'Choose folder...'), h('button', { class: 'btn fit', onclick: importFromMinecraft }, 'Import from Minecraft...')));
       root.append(B.pageHeader('<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>', 'Mods', 'Studio mods with live pages, plus Minecraft behavior and resource packs.',
         [h('button', { class: 'btn primary', onclick: newMod }, 'New mod'), h('button', { class: 'btn', onclick: async () => B.invoke('open_path', { path: await B.invoke('mods_dir_path') }) }, 'Open mods folder')]), tabs, body, drop);
       const T = window.__TAURI__.event;
