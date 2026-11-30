@@ -44,15 +44,26 @@
   }
 
   async function importModal() {
-    const list = h('div', { class: 'grid', style: 'gap:10px;margin-top:8px' }, h('div', { class: 'empty' }, 'Scanning your Minecraft worlds...'));
-    B.modal('Import from Minecraft', h('div', {}, h('div', { class: 'muted small' }, 'Worlds found on this PC. Importing makes a copy; your original is never touched.'), list), [{ label: 'Close', fn: (c) => c() }]);
+    const list = h('div', { style: 'margin-top:10px;max-height:52vh;overflow:auto' }, h('div', { class: 'empty' }, 'Scanning every Minecraft account on this PC...'));
+    const search = h('input', { placeholder: 'Search worlds...' });
+    B.modal('Import from Minecraft', h('div', {}, h('div', { class: 'muted small' }, 'Worlds from all accounts and editions found on this PC. Importing makes a copy; your original is never touched.'), search, list), [{ label: 'Close', fn: (c) => c() }]);
     const found = await B.invoke('scan_bedrock_worlds');
-    list.innerHTML = '';
-    if (!found.length) list.append(h('div', { class: 'empty' }, 'No Minecraft Bedrock worlds were found.'));
-    found.forEach((w) => list.append(h('div', { class: 'card plug', style: 'padding:10px 14px' },
-      h('div', { class: 'ic', style: `background-image:url(${w.icon || B.worldArt(w.name)});background-size:cover;color:transparent` }, '.'),
-      h('div', { class: 'grow' }, h('div', { class: 'nm' }, w.name), h('div', { class: 'muted small' }, new Date(w.modified * 1000).toLocaleDateString())),
-      h('button', { class: 'btn fit primary', onclick: async (e) => { e.target.disabled = true; try { const n = await B.invoke('import_world', { path: w.path }); B.toast(`Imported as "${n}".`); load(); } catch (er) { B.toast(String(er), true); e.target.disabled = false; } } }, 'Import'))));
+    const draw = () => {
+      const q = search.value.toLowerCase();
+      list.innerHTML = '';
+      const groups = {};
+      found.filter((w) => !q || w.name.toLowerCase().includes(q)).forEach((w) => { (groups[w.product + '  /  ' + w.account] = groups[w.product + '  /  ' + w.account] || []).push(w); });
+      const keys = Object.keys(groups);
+      if (!keys.length) list.append(h('div', { class: 'empty' }, found.length ? 'No world matches your search.' : 'No Minecraft Bedrock worlds were found.'));
+      keys.forEach((k) => {
+        list.append(h('div', { class: 'muted small', style: 'font-weight:700;letter-spacing:.8px;margin:12px 0 6px' }, k.toUpperCase() + '  (' + groups[k].length + ')'));
+        groups[k].forEach((w) => list.append(h('div', { class: 'card plug', style: 'padding:10px 14px;margin-bottom:8px' },
+          h('div', { class: 'ic', style: `background-image:url(${w.icon || B.worldArt(w.name)});background-size:cover;color:transparent` }, '.'),
+          h('div', { class: 'grow' }, h('div', { class: 'nm' }, w.name), h('div', { class: 'muted small' }, new Date(w.modified * 1000).toLocaleDateString())),
+          h('button', { class: 'btn fit primary', onclick: async (e) => { e.target.disabled = true; try { const n = await B.invoke('import_world', { path: w.path }); B.toast(`Imported as "${n}".`); load(); } catch (er) { B.toast(String(er), true); e.target.disabled = false; } } }, 'Import'))));
+      });
+    };
+    search.oninput = draw; draw();
   }
 
   B.register({

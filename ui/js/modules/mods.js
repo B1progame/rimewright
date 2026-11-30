@@ -48,6 +48,29 @@
         catch (e) { B.toast(String(e), true); } } }]);
   }
 
+  async function importFromMinecraft() {
+    const list = h('div', { style: 'margin-top:10px;max-height:52vh;overflow:auto' }, h('div', { class: 'empty' }, 'Scanning every Minecraft account on this PC...'));
+    const search = h('input', { placeholder: 'Search packs...' });
+    B.modal('Import packs from Minecraft', h('div', {}, h('div', { class: 'muted small' }, 'Behavior and resource packs installed in Minecraft (all accounts and editions). Importing copies the pack into your server instance; the original stays where it is.'), search, list), [{ label: 'Close', fn: (c) => c() }]);
+    const found = await B.invoke('scan_bedrock_packs');
+    const draw = () => {
+      const q = search.value.toLowerCase();
+      list.innerHTML = '';
+      const groups = {};
+      found.filter((p) => !q || p.name.toLowerCase().includes(q)).forEach((p) => { (groups[p.product + '  /  ' + p.account] = groups[p.product + '  /  ' + p.account] || []).push(p); });
+      const keys = Object.keys(groups);
+      if (!keys.length) list.append(h('div', { class: 'empty' }, found.length ? 'No pack matches your search.' : 'No installed packs were found.'));
+      keys.forEach((k) => {
+        list.append(h('div', { class: 'muted small', style: 'font-weight:700;letter-spacing:.8px;margin:12px 0 6px' }, k.toUpperCase() + '  (' + groups[k].length + ')'));
+        groups[k].forEach((p) => list.append(h('div', { class: 'card plug', style: 'padding:10px 14px;margin-bottom:8px' },
+          h('div', { class: 'ic' }, p.kind === 'behavior' ? 'BP' : 'RP'),
+          h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.name), h('div', { class: 'muted small' }, (p.kind === 'behavior' ? 'Behavior pack' : 'Resource pack') + (p.dev ? ' (development)' : '') + '  -  v' + p.version.join('.'))),
+          h('button', { class: 'btn fit primary', onclick: async (e) => { e.target.disabled = true; try { const n = await B.invoke('import_pack', { path: p.path }); B.toast('Imported: ' + n.join(', ')); refresh(); } catch (er) { B.toast(String(er), true); e.target.disabled = false; } } }, 'Import'))));
+      });
+    };
+    search.oninput = draw; draw();
+  }
+
   const refresh = () => (tab === 'studio' ? studio() : packs());
 
   async function importFiles(paths) {
@@ -73,7 +96,7 @@
         h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn primary fit', onclick: async () => {
           const sel = await window.__TAURI__.dialog.open({ multiple: true, filters: tab === 'studio' ? [{ name: 'Mod archive', extensions: ['zip'] }] : [{ name: 'Minecraft packs', extensions: ['mcpack', 'mcaddon', 'zip'] }] });
           if (sel) importFiles(Array.isArray(sel) ? sel : [sel]);
-        } }, 'Choose files...'), tab === 'studio' || true ? h('button', { class: 'btn fit', onclick: async () => { const sel = await window.__TAURI__.dialog.open({ directory: true }); if (sel) importFiles([sel]); } }, 'Choose folder...') : null));
+        } }, 'Choose files...'), tab === 'studio' || true ? h('button', { class: 'btn fit', onclick: async () => { const sel = await window.__TAURI__.dialog.open({ directory: true }); if (sel) importFiles([sel]); } }, 'Choose folder...'), h('button', { class: 'btn fit', onclick: importFromMinecraft }, 'Import from Minecraft...') : null));
       root.append(B.pageHeader('<path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3z"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9"/>', 'Mods', 'Studio mods with live pages, plus Minecraft behavior and resource packs.',
         [h('button', { class: 'btn primary', onclick: newMod }, 'New mod'), h('button', { class: 'btn', onclick: async () => B.invoke('open_path', { path: await B.invoke('mods_dir_path') }) }, 'Open mods folder')]), tabs, body, drop);
       const T = window.__TAURI__.event;

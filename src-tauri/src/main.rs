@@ -681,30 +681,90 @@ fn list_worlds(st: State<AppState>) -> Value {
     json!({ "worlds": worlds, "pending": pending, "selected": cfg.level_name })
 }
 
-#[tauri::command]
-fn scan_bedrock_worlds() -> Vec<Value> {
-    let mut roots = vec![];
-    if let Ok(appdata) = std::env::var("APPDATA") {
-        if let Ok(rd) = fs::read_dir(&appdata) {
-            for e in rd.flatten() {
-                if e.file_name().to_string_lossy().starts_with("Minecraft Bedrock") {
-                    find_world_roots(&e.path(), 0, &mut roots);
+fn find_dirs_named(dir: &Path, name: &str, depth: usize, out: &mut Vec<PathBuf>) {
+    if depth > 6 {
+        return;
+    }
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            if e.file_type().map(|t| t.is_dir()).unwrap_or(false) {
+                let p = e.path();
+                if e.file_name().to_string_lossy().eq_ignore_ascii_case(name) {
+                    out.push(p);
+                } else {
+                    find_dirs_named(&p, name, depth + 1, out);
                 }
             }
         }
     }
-    roots.sort();
-    roots.dedup();
-    let mut out = vec![];
-    for r in roots {
-        if let Ok(rd) = fs::read_dir(&r) {
+}
+
+fn account_of(p: &Path) -> String {
+    let comps: Vec<String> = p.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect();
+    if let Some(i) = comps.iter().position(|c| c == "Users") {
+        if let Some(id) = comps.get(i + 1) {
+            if id.eq_ignore_ascii_case("shared") {
+                return "Shared".into();
+            }
+            let tail: String = id.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+            return format!("Account ...{tail}");
+        }
+    }
+    "This PC".into()
+}
+
+fn product_of(p: &Path) -> String {
+    for c in p.components() {
+        let s = c.as_os_str().to_string_lossy().to_string();
+        if s.starts_with("Minecraft Bedrock") || s.starts_with("Microsoft.Minecraft") || s.starts_with("Minecraft Education") {
+            return s.replace("Microsoft.MinecraftUWP_8wekyb3d8bbwe", "Minecraft (Store)").replace("Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe", "Minecraft Preview (Store)");
+        }
+    }
+    "Minecraft".into()
+}
+
+/// Every `com.mojang` folder on this PC: all Minecraft editions, all signed-in accounts and the shared folder.
+pub fn bedrock_com_mojang() -> Vec<PathBuf> {
+    let mut found: Vec<PathBuf> = vec![];
+    if let Ok(appdata) = std::env::var("APPDATA") {
+        if let Ok(rd) = fs::read_dir(&appdata) {
             for e in rd.flatten() {
-                if let Some(w) = world_entry(&e.path(), "bedrock") {
+                let n = e.file_name().to_string_lossy().to_string();
+                if n.starts_with("Minecraft Bedrock") || n.starts_with("Minecraft Education") {
+                    find_dirs_named(&e.path(), "com.mojang", 0, &mut found);
+                }
+            }
+        }
+    }
+    if let Ok(local) = std::env::var("LOCALAPPDATA") {
+        for pkg in ["Microsoft.MinecraftUWP_8wekyb3d8bbwe", "Microsoft.MinecraftWindowsBeta_8wekyb3d8bbwe"] {
+            let p = PathBuf::from(&local).join("Packages").join(pkg).join("LocalState").join("games").join("com.mojang");
+            if p.is_dir() {
+                found.push(p);
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+#[tauri::command]
+fn scan_bedrock_worlds() -> Vec<Value> {
+    let mut out = vec![];
+    for cm in bedrock_com_mojang() {
+        let (account, product) = (account_of(&cm), product_of(&cm));
+        if let Ok(rd) = fs::read_dir(cm.join("minecraftWorlds")) {
+            for e in rd.flatten() {
+                if let Some(mut w) = world_entry(&e.path(), "bedrock") {
+                    w["account"] = json!(account);
+                    w["product"] = json!(product);
                     out.push(w);
                 }
             }
         }
     }
+    out.sort_by(|a, b| b["modified"].as_u64().cmp(&a["modified"].as_u64()));
     out
 }
 
@@ -934,7 +994,7 @@ fn main() {
             get_config, save_config, detect, install_server, install_boreal, server_start, server_stop, server_send, tick_cmd, get_logs,
             list_worlds, scan_bedrock_worlds, import_world, create_world, select_world, open_path, list_plugins, import_plugin, remove_plugin, set_material,
             packs::import_pack, packs::list_packs, packs::set_pack_enabled, packs::remove_pack, packs::list_studio_mods, packs::set_studio_mod_enabled,
-            packs::import_studio_mod, packs::mods_dir_path, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
+            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
         ])
         .run(tauri::generate_context!())
         .expect("error while running Rimewright");

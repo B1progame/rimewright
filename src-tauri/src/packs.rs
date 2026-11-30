@@ -401,3 +401,33 @@ pub fn create_studio_mod(st: State<AppState>, id: String, name: String, descript
 "))?;
     Ok(dir.to_string_lossy().to_string())
 }
+
+// ------------------------------------------------------------------ packs already installed in Minecraft (all accounts and editions)
+fn lang_lookup(pack_dir: &Path, key: &str) -> Option<String> {
+    let f = pack_dir.join("texts").join("en_US.lang");
+    let t = fs::read_to_string(f).ok()?;
+    t.lines().find_map(|l| l.strip_prefix(&format!("{key}=")).map(|v| v.split('#').next().unwrap_or("").trim().to_string()))
+}
+
+#[tauri::command]
+pub fn scan_bedrock_packs() -> Vec<Value> {
+    let mut out = vec![];
+    for cm in super::bedrock_com_mojang() {
+        let (account, product) = (super::account_of(&cm), super::product_of(&cm));
+        for (dirname, kind) in [("behavior_packs", "behavior"), ("resource_packs", "resource"), ("development_behavior_packs", "behavior"), ("development_resource_packs", "resource")] {
+            let Ok(rd) = fs::read_dir(cm.join(dirname)) else { continue };
+            for e in rd.flatten() {
+                let dir = e.path();
+                let Ok(text) = fs::read_to_string(dir.join("manifest.json")) else { continue };
+                let Ok(v) = serde_json::from_str::<Value>(&strip_json_comments(&text)) else { continue };
+                let Some(uuid) = v["header"]["uuid"].as_str() else { continue };
+                let raw = v["header"]["name"].as_str().unwrap_or("");
+                let name = if raw.contains('.') && !raw.contains(' ') { lang_lookup(&dir, raw).unwrap_or_else(|| e.file_name().to_string_lossy().to_string()) } else if raw.is_empty() { e.file_name().to_string_lossy().to_string() } else { raw.to_string() };
+                let version: Vec<u32> = v["header"]["version"].as_array().map(|a| a.iter().map(|x| x.as_u64().unwrap_or(0) as u32).collect()).unwrap_or_default();
+                out.push(json!({ "uuid": uuid, "name": name, "kind": kind, "version": version, "path": dir.to_string_lossy(), "account": account, "product": product, "dev": dirname.starts_with("development") }));
+            }
+        }
+    }
+    out.sort_by(|a, b| a["name"].as_str().unwrap_or("").to_lowercase().cmp(&b["name"].as_str().unwrap_or("").to_lowercase()));
+    out
+}
