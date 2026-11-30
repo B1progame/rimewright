@@ -14,8 +14,26 @@ const T_CMAKE: &str = include_str!("../../templates/CMakeLists.txt");
 const T_BUILD: &str = include_str!("../../templates/build.ps1");
 const T_UI: &str = include_str!("../../templates/ui_index.html");
 
+/// Where the app keeps api.json. AI apps often start MCP servers with a trimmed environment, so APPDATA may be missing:
+/// RIMEWRIGHT_DATA overrides everything, then APPDATA, then USERPROFILE\AppData\Roaming, then HOMEDRIVE/HOMEPATH.
 fn data_dir() -> PathBuf {
-    PathBuf::from(std::env::var("APPDATA").unwrap_or_default()).join("dev.boreal.studio")
+    if let Ok(d) = std::env::var("RIMEWRIGHT_DATA") {
+        if !d.is_empty() {
+            return PathBuf::from(d);
+        }
+    }
+    let mut candidates: Vec<PathBuf> = vec![];
+    if let Ok(a) = std::env::var("APPDATA") {
+        candidates.push(PathBuf::from(a));
+    }
+    if let Ok(u) = std::env::var("USERPROFILE") {
+        candidates.push(PathBuf::from(u).join("AppData").join("Roaming"));
+    }
+    if let (Ok(d), Ok(h)) = (std::env::var("HOMEDRIVE"), std::env::var("HOMEPATH")) {
+        candidates.push(PathBuf::from(format!("{d}{h}")).join("AppData").join("Roaming"));
+    }
+    let found = candidates.iter().map(|c| c.join("dev.boreal.studio")).find(|p| p.join("api.json").exists());
+    found.or_else(|| candidates.first().map(|c| c.join("dev.boreal.studio"))).unwrap_or_else(|| PathBuf::from("dev.boreal.studio"))
 }
 fn read_json(p: &Path) -> Value {
     fs::read_to_string(p).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(Value::Null)

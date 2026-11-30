@@ -1,6 +1,6 @@
 [package]
 name = "rimewright"
-version = "0.3.7"
+version = "0.3.8"
 description = "Rimewright - modern server launcher and tick-control suite for Minecraft Bedrock"
 edition = "2021"
 default-run = "rimewright"
