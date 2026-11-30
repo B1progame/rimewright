@@ -10,6 +10,8 @@ Mods live in the mods folder (default `BENJI/APPS/Boreal/Mods`, changeable in Se
 | `name`, `version`, `author`, `description` | shown in the Mods page |
 | `plugin` | optional: file name of an Endstone plugin DLL in the mod folder. Enabling the mod copies it into the server's `plugins` folder; disabling moves it aside |
 | `page` | optional: HTML page (relative path). Listed in the **Pages** tab and opened inside the app |
+| `pages` | optional: several pages, `[{"title": "Map", "path": "map.html", "window": true}]`. Each page can also be opened in its own window from **Pages** |
+| `settings` | optional: settings shown on the mod's Details page, `[{"key": "speed", "label": "Speed", "type": "number", "default": 5, "min": 1, "max": 10}]`. Types: `bool`, `number`, `text`, `select` (with `options`). Values are saved to `plugins/<id>/settings.json` in the server folder for the plugin to read; add `"command": "mycmd {value}"` to also run a console command live |
 | `repo` | optional: `owner/name` of a GitHub repository. The mod's **Details** page gets a *GitHub README* tab and an *Open on GitHub* button |
 | `readme` | optional: markdown file in the mod folder shown on the Details page (default `README.md`) |
 | `details` | optional: markdown text shown on the Details page, for a custom description without extra files |

@@ -339,8 +339,10 @@ pub fn download_update(app: AppHandle, url: String) -> Result<(), String> {
         match res {
             Ok(()) => {
                 let _ = app.emit("update-progress", json!({ "finished": true }));
-                // the installer is a normal GUI installer; the user sees it and its own prompts
-                let _ = Command::new(&dest).spawn();
+                // silent install: Windows asks once for permission (the installer needs admin for the firewall rules), then the app restarts itself
+                let _ = Command::new(&dest).args(["/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS"]).spawn();
+                thread::sleep(Duration::from_millis(800));
+                app.exit(0);
             }
             Err(e) => {
                 let _ = app.emit("update-progress", json!({ "finished": true, "error": e }));

@@ -19,7 +19,7 @@
   async function loadDynamic() {
     try {
       const d = await B.invoke('list_studio_mods');
-      dyn = d.items.filter((x) => x.enabled && x.page).map((x) => ({ id: 'mod:' + x.id, title: x.name || x.id, section: 'YOUR MODS', icon: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 12h6M12 9v6"/>', mod: x }));
+      dyn = d.items.filter((x) => x.enabled).flatMap((x) => (x.pages || []).map((pg, i) => ({ id: 'mod:' + x.id + ':' + i, title: pg.title || x.name || x.id, section: 'YOUR MODS', mod: x, pg, index: i })));
     } catch (e) { dyn = []; }
     // pages for dynamic mods (iframes load lazily on first visit)
     [...stage.querySelectorAll('.page[data-dyn]')].forEach((n) => { if (!dyn.find((x) => x.id === n.id.slice(5))) { n.remove(); delete pages[n.id.slice(5)]; } });
@@ -45,8 +45,8 @@
       const b = h('button', { class: 'navbtn', onclick: () => go(it.id), html: B.svg(it.icon) + '<span>' + B.esc(it.title) + '</span>' + (it.section === 'YOUR MODS' ? '<span class="tag">MOD</span>' : '') + (it.id === 'about' && B.updateInfo && B.updateInfo.newer ? '<span class="tag">UPDATE</span>' : '') });
       nav.append(b); btns[it.id] = b;
     });
-    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.1'))));
-    const cn = current && current.startsWith('mod:') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current;
+    nav.append(h('div', { class: 'navfoot', id: 'navFoot' }, h('b', {}, 'Rimewright'), h('span', { id: 'navFootTxt' }, 'v' + (B.version || '0.3.2'))));
+    const cn = current && (current.startsWith('mod:') || current === 'tick') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current;
     if (cn && btns[cn]) place(cn); else if (current) go(mods[0].id, true);
   }
 
@@ -55,20 +55,20 @@
   function go(id, force) {
     if (current === id && !force) return;
     current = id;
-    const navId = id.startsWith('mod:') ? 'pages' : id === 'details' ? (B.detailsFrom || 'plugins') : id;
+    const navId = (id.startsWith('mod:') || id === 'tick') ? 'pages' : id === 'details' ? (B.detailsFrom === 'tick' ? 'pages' : (B.detailsFrom || 'plugins')) : id;
     Object.keys(btns).forEach((k) => btns[k].classList.toggle('on', k === navId));
     Object.keys(pages).forEach((k) => pages[k].classList.toggle('on', k === id));
     place(navId);
     if (id.startsWith('mod:')) {
       const x = dyn.find((d) => d.id === id), p = pages[id];
       if (x && !p.querySelector('iframe')) {
-        const url = `http://127.0.0.1:${apiInfo.port}/mods/${encodeURIComponent(x.mod.id)}/${x.mod.page}?token=${apiInfo.token}&mod=${encodeURIComponent(x.mod.id)}`;
-        p.append(h('div', { class: 'modbar' }, h('button', { class: 'btn fit', onclick: () => go('pages') }, '← Pages'), h('b', {}, x.title)), h('iframe', { class: 'modframe', src: url }));
+        const url = `http://127.0.0.1:${apiInfo.port}/mods/${encodeURIComponent(x.mod.id)}/${x.pg.path}?token=${apiInfo.token}&mod=${encodeURIComponent(x.mod.id)}`;
+        p.append(h('div', { class: 'modbar' }, h('button', { class: 'btn fit', onclick: () => go('pages') }, '← Pages'), h('b', {}, x.title), h('div', { class: 'grow' }), h('button', { class: 'btn fit', onclick: () => B.invoke('open_mod_window', { id: x.mod.id, path: x.pg.path, title: x.title, index: x.index }).catch((er) => B.toast(String(er), true)) }, 'Open in window')), h('iframe', { class: 'modframe', src: url }));
       }
     } else { const m = mods.find((q) => q.id === id); if (m && m.show) m.show(); }
     localStorage.setItem('page', id);
   }
-  window.addEventListener('resize', () => current && place(current.startsWith('mod:') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current));
+  window.addEventListener('resize', () => current && place((current.startsWith('mod:') || current === 'tick') ? 'pages' : current === 'details' ? (B.detailsFrom || 'plugins') : current));
   B.on('modschanged', loadDynamic);
 
   B.addAction({ title: 'Start server', hint: 'Action', run: () => B.call('server_start').catch(() => {}) });
@@ -86,7 +86,11 @@
     setTimeout(async () => {
       try {
         const r = await B.invoke('check_update');
-        if (r && r.newer) { B.updateInfo = r; buildNav(); B.toast(`Rimewright ${r.latest} is available. Open About to install it.`); }
+        if (r && r.newer) {
+          B.updateInfo = r; buildNav();
+          if (B.cfg.auto_update_install !== false && r.asset && B.stats.phase === 'stopped') { B.toast(`Updating to ${r.latest}...`); B.emit('autoupdate', r); }
+          else B.toast(`Rimewright ${r.latest} is available. Open About to install it.`);
+        }
       } catch (e) { /* offline or no release: stay quiet */ }
     }, 4000);
   }

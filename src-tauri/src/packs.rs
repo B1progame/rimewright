@@ -262,7 +262,7 @@ pub fn list_studio_mods(st: State<AppState>) -> Value {
                 }
                 let plugin = m["plugin"].as_str().unwrap_or("");
                 let installed = !plugin.is_empty() && inst.join("plugins").join(plugin).exists();
-                items.push(json!({ "id": id, "name": m["name"], "version": m["version"], "author": m["author"], "description": m["description"], "page": m["page"], "plugin": plugin,
+                items.push(json!({ "id": id, "name": m["name"], "version": m["version"], "author": m["author"], "description": m["description"], "page": m["page"], "pages": pages_of(&m), "settings": m["settings"], "plugin": plugin,
                     "permissions": m["permissions"], "enabled": cfg.enabled_mods.contains(&id), "installed": installed, "path": e.path().to_string_lossy() }));
             }
         }
@@ -447,7 +447,7 @@ pub fn mod_details(st: State<AppState>, id: String) -> Result<Value, String> {
     let rel = m["readme"].as_str().unwrap_or("README.md");
     let local = if rel.contains("..") || rel.contains(':') || rel.starts_with('/') || rel.starts_with('\\') { None } else { fs::read_to_string(mdir.join(rel)).ok() };
     let repo = m["repo"].as_str().filter(|r| safe_repo(r)).map(|s| s.to_string());
-    Ok(json!({ "id": id, "name": m["name"], "version": m["version"], "author": m["author"], "description": m["description"], "repo": repo, "details": m["details"], "readme": local,
+    Ok(json!({ "id": id, "name": m["name"], "version": m["version"], "author": m["author"], "description": m["description"], "repo": repo, "details": m["details"], "settings": m["settings"], "readme": local,
         "permissions": m["permissions"], "plugin": m["plugin"], "path": mdir.to_string_lossy() }))
 }
 
@@ -472,5 +472,114 @@ pub fn open_url(url: String) -> Result<(), String> {
         return Err("Only GitHub links can be opened from here.".into());
     }
     let _ = Command::new("explorer.exe").arg(url).creation_flags(CREATE_NO_WINDOW).spawn();
+    Ok(())
+}
+
+// ------------------------------------------------------------------ pages, windows and per-mod settings
+pub fn pages_of(m: &Value) -> Value {
+    if let Some(a) = m["pages"].as_array() {
+        let v: Vec<Value> = a.iter().filter_map(|p| {
+            let path = p["path"].as_str()?;
+            Some(json!({ "title": p["title"].as_str().unwrap_or(path), "path": path, "window": p["window"].as_bool().unwrap_or(false) }))
+        }).collect();
+        return json!(v);
+    }
+    if let Some(p) = m["page"].as_str() {
+        return json!([{ "title": m["name"].as_str().unwrap_or("Page"), "path": p, "window": false }]);
+    }
+    json!([])
+}
+
+fn safe_id(id: &str) -> bool {
+    !id.is_empty() && id.len() < 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+#[tauri::command]
+pub async fn open_mod_window(app: AppHandle, st: State<'_, AppState>, id: String, path: String, title: String, index: u32) -> Result<(), String> {
+    if !safe_id(&id) || path.contains("..") || path.contains(':') || path.starts_with('/') || path.starts_with('\\') || path.contains(['?', '#', '"']) {
+        return Err("Invalid page.".into());
+    }
+    let (port, token) = {
+        let i = st.bus.info.lock().unwrap();
+        (i.0, i.1.clone())
+    };
+    let label = format!("mod-{id}-{index}");
+    if let Some(w) = app.get_webview_window(&label) {
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    let url = format!("http://127.0.0.1:{port}/mods/{id}/{}?token={token}&mod={id}", path.replace('\\', "/").replace(' ', "%20"));
+    tauri::WebviewWindowBuilder::new(&app, label, tauri::WebviewUrl::External(url.parse().map_err(|e| format!("{e}"))?))
+        .title(title)
+        .inner_size(980.0, 700.0)
+        .build()
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+fn find_mod_manifest(st: &AppState, id: &str) -> Result<Value, String> {
+    let cfg = st.cfg.lock().unwrap().clone();
+    let dir = mods_dir(&cfg, &st.data_dir);
+    fs::read_dir(&dir).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).filter_map(|p| read_manifest(&p)).find(|m| m["id"].as_str() == Some(id)).ok_or_else(|| "Mod not found".to_string())
+}
+
+fn settings_file(st: &AppState, id: &str) -> PathBuf {
+    st.data_dir.join("mod_settings").join(format!("{id}.json"))
+}
+
+#[tauri::command]
+pub fn mod_settings_get(st: State<AppState>, id: String) -> Result<Value, String> {
+    if !safe_id(&id) {
+        return Err("Invalid id".into());
+    }
+    let m = find_mod_manifest(&st, &id)?;
+    let stored: Value = fs::read_to_string(settings_file(&st, &id)).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}));
+    let mut values = serde_json::Map::new();
+    for s in m["settings"].as_array().cloned().unwrap_or_default() {
+        if let Some(k) = s["key"].as_str() {
+            values.insert(k.to_string(), if stored.get(k).is_some() { stored[k].clone() } else { s["default"].clone() });
+        }
+    }
+    Ok(json!({ "schema": m["settings"], "values": values }))
+}
+
+#[tauri::command]
+pub fn mod_settings_set(app: AppHandle, st: State<AppState>, id: String, key: String, value: Value) -> Result<(), String> {
+    if !safe_id(&id) {
+        return Err("Invalid id".into());
+    }
+    let m = find_mod_manifest(&st, &id)?;
+    let def = m["settings"].as_array().and_then(|a| a.iter().find(|s| s["key"].as_str() == Some(&key))).cloned().ok_or("Unknown setting")?;
+    let ty = def["type"].as_str().unwrap_or("text");
+    let ok = match ty {
+        "bool" => value.is_boolean(),
+        "number" => value.as_f64().map(|n| n >= def["min"].as_f64().unwrap_or(f64::MIN) && n <= def["max"].as_f64().unwrap_or(f64::MAX)).unwrap_or(false),
+        "select" => value.as_str().map(|v| def["options"].as_array().map(|o| o.iter().any(|x| x.as_str() == Some(v) || x["value"].as_str() == Some(v))).unwrap_or(false)).unwrap_or(false),
+        _ => value.as_str().map(|s| s.len() < 500 && !s.contains('\n')).unwrap_or(false),
+    };
+    if !ok {
+        return Err("That value is not allowed for this setting.".into());
+    }
+    let f = settings_file(&st, &id);
+    let _ = fs::create_dir_all(f.parent().unwrap());
+    let mut cur: Value = fs::read_to_string(&f).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(json!({}));
+    cur[&key] = value.clone();
+    let text = serde_json::to_string_pretty(&cur).map_err(|e| e.to_string())?;
+    fs::write(&f, &text).map_err(|e| e.to_string())?;
+    // the mod's plugin reads its settings from <server>/plugins/<id>/settings.json
+    let cfg = st.cfg.lock().unwrap().clone();
+    let pdir = instance_dir(&cfg, &st.data_dir).join("plugins").join(&id);
+    if fs::create_dir_all(&pdir).is_ok() {
+        let _ = fs::write(pdir.join("settings.json"), &text);
+    }
+    // optional live command, e.g. "btick playerscale {value}"
+    if let Some(tpl) = def["command"].as_str() {
+        let v = match &value { Value::Bool(b) => if *b { "on".to_string() } else { "off".to_string() }, Value::Number(n) => n.to_string(), Value::String(s) => s.clone(), _ => String::new() };
+        if v.chars().all(|c| c.is_ascii_alphanumeric() || " ._-".contains(c)) && !tpl.contains('\n') {
+            let cmd = tpl.replace("{value}", &v);
+            push_log(&app, &st.core, "cmd", &format!("> {cmd}"));
+            let _ = send_line(&st.core, &cmd);
+        }
+    }
     Ok(())
 }

@@ -218,3 +218,7 @@ Native plugins are tied to one exact server build. See [Upgrading](https://githu
 ## License
 
 MIT. Minecraft is a trademark of Mojang AB. Rimewright is not affiliated with Mojang or Microsoft.
+
+---
+
+Made by **B1progame** (aka Benji).

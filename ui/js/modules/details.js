@@ -40,6 +40,20 @@
   async function draw(tab) {
     tabs.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
     body.innerHTML = '';
+    if (tab === 'settings') {
+      let d = { schema: [], values: {} };
+      try { d = await B.invoke('mod_settings_get', { id: state.modId }); } catch (e) { body.append(h('div', { class: 'card empty' }, String(e))); return; }
+      (d.schema || []).forEach((def) => {
+        const save = (v) => B.invoke('mod_settings_set', { id: state.modId, key: def.key, value: v }).then(() => B.toast('Saved. ' + (def.command ? 'Applied to the running server.' : 'Restart the server to apply.'))).catch((e) => B.toast(String(e), true));
+        let ctl;
+        if (def.type === 'bool') { ctl = h('input', { type: 'checkbox' }); ctl.checked = !!d.values[def.key]; ctl.onchange = () => save(ctl.checked); ctl = h('label', { class: 'switch' }, ctl, h('span', { class: 'tg' })); }
+        else if (def.type === 'number') { ctl = h('input', { type: 'number', value: d.values[def.key], min: def.min, max: def.max, style: 'max-width:160px' }); ctl.onchange = () => save(Number(ctl.value)); }
+        else if (def.type === 'select') { ctl = h('select', {}, ...(def.options || []).map((o) => { const v = o.value || o, l = o.label || o; const op = h('option', { value: v }, l); if (v === d.values[def.key]) op.selected = true; return op; })); ctl.onchange = () => save(ctl.value); }
+        else { ctl = h('input', { value: d.values[def.key] || '' }); ctl.onchange = () => save(ctl.value); }
+        body.append(h('div', { class: 'srow2' }, h('div', { class: 'grow' }, h('div', { style: 'font-weight:650' }, def.label || def.key), def.description ? h('div', { class: 'muted small' }, def.description) : null), ctl));
+      });
+      return;
+    }
     if (tab === 'about') {
       const parts = [state.text, state.details, state.readme].filter(Boolean);
       body.append(view(parts.length ? parts.join('\n\n') : '*This entry has no description yet.* Authors can add a `details` text or a `README.md` to the mod folder, or set `repo` to a GitHub repository.'));
@@ -60,9 +74,10 @@
     head.innerHTML = '';
     head.append(h('button', { class: 'btn fit', onclick: () => B.go(B.detailsFrom) }, '← Back'),
       h('div', { class: 'grow' }, h('h2', { style: 'margin:0' }, state.title || 'Details'), h('div', { class: 'muted' }, [state.subtitle, state.description].filter(Boolean).join('  -  '))),
-      state.repo ? h('button', { class: 'btn fit primary', onclick: () => B.invoke('open_url', { url: 'https://github.com/' + state.repo }) }, 'Open on GitHub') : null);
+      ...(state.repo ? [h('button', { class: 'btn fit primary', onclick: () => B.invoke('open_url', { url: 'https://github.com/' + state.repo }) }, 'Open on GitHub')] : []));
     tabs.innerHTML = '';
     tabs.append(h('button', { 'data-t': 'about', onclick: () => draw('about') }, 'About'));
+    if (state.modId && (state.settings || []).length) tabs.append(h('button', { 'data-t': 'settings', onclick: () => draw('settings') }, 'Settings'));
     if (state.repo) tabs.append(h('button', { 'data-t': 'github', onclick: () => draw('github') }, 'GitHub README'));
     B.go('details', true);
     draw('about');

@@ -3,7 +3,7 @@
 #define AppName "Rimewright"
 #define AppVersion GetEnv("BOREAL_VERSION")
 #if AppVersion == ""
-  #define AppVersion "0.3.1"
+  #define AppVersion "0.3.2"
 #endif
 #define BuildDir GetEnv("BOREAL_BUILD_DIR")
 #if BuildDir == ""
@@ -60,7 +60,7 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Rimewright - app"" dir=in action=allow program=""{app}\rimewright.exe"" enable=yes profile=private,public"; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Rimewright - bedrock_server"""; Flags: runhidden; Tasks: firewall
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""Rimewright - bedrock_server"" dir=in action=allow program=""{userappdata}\dev.boreal.studio\server\bedrock_server.exe"" enable=yes profile=private,public"; Flags: runhidden; Tasks: firewall
-Filename: "{app}\rimewright.exe"; Description: "Launch Rimewright"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\rimewright.exe"; Description: "Launch Rimewright"; Flags: nowait postinstall runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Rimewright - app"""; Flags: runhidden

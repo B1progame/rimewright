@@ -225,3 +225,12 @@ body.frostmode{animation:frosthue 6s ease-in-out}
 .aistat.ok{background:color-mix(in srgb,#4ade80 14%,transparent);border-color:rgba(74,222,128,.4);color:#86efac}.aistat.bad{background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.4);color:#fca5a5}
 .promptbox{width:100%;resize:vertical;font:12.5px/1.6 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:12px;color:#d5dcec;padding:12px 14px;box-sizing:border-box}
 .md .mdrow.head{font-weight:700;color:var(--text);border-bottom:2px solid var(--line)}
+
+/* ---- update box, settings rows */
+.updbox{margin:16px auto 0;max-width:560px;text-align:left;display:flex;flex-direction:column;gap:12px;align-items:center}
+.updhead{display:flex;gap:10px;align-items:baseline;justify-content:center}.updhead b{font-size:17px;color:var(--accent)}
+.updmsg{font-weight:650}.updmsg.ok{color:#86efac}.updmsg.bad{color:#fca5a5}
+.updnotes{width:100%;max-height:170px;overflow:auto;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px;padding:12px 16px;font-size:13px;box-sizing:border-box}
+.updnotes h2{font-size:15px;border:0;margin:0 0 6px;padding:0}.updnotes ul{margin:4px 0}
+.updbox .bar{width:100%}
+.srow2{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.srow2:last-child{border:0}
