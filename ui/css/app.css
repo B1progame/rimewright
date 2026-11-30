@@ -234,3 +234,10 @@ body.frostmode{animation:frosthue 6s ease-in-out}
 .updnotes h2{font-size:15px;border:0;margin:0 0 6px;padding:0}.updnotes ul{margin:4px 0}
 .updbox .bar{width:100%}
 .srow2{display:flex;align-items:center;gap:16px;padding:12px 0;border-bottom:1px solid var(--line)}.srow2:last-child{border:0}
+.bigsp{height:50px;margin-top:6px}.bigsp svg{width:100%;height:100%;overflow:visible}.bigsp .line{fill:none;stroke:var(--accent);stroke-width:1.8;vector-effect:non-scaling-stroke}.bigsp .fill{fill:color-mix(in srgb,var(--accent) 16%,transparent)}
+.offline button.cmd:disabled,.offline input.cmd:disabled{opacity:.45}
+
+.pcard{min-width:0;flex-wrap:wrap}.pcard .grow{min-width:140px}
+.steps{margin:0 0 12px;padding-left:20px;line-height:1.9}.steps b{color:var(--accent)}
+.plugoff{opacity:.55}
+.modes{display:flex;flex-wrap:wrap;gap:8px}.modes .btn{padding:7px 14px}

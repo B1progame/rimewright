@@ -3,7 +3,7 @@
 #define AppName "Rimewright"
 #define AppVersion GetEnv("BOREAL_VERSION")
 #if AppVersion == ""
-  #define AppVersion "0.3.2"
+  #define AppVersion "0.3.3"
 #endif
 #define BuildDir GetEnv("BOREAL_BUILD_DIR")
 #if BuildDir == ""
@@ -45,7 +45,7 @@ Name: "workspace"; Description: "Create the mod workspace in Documents\Rimewrigh
 [Files]
 Source: "{#BuildDir}\rimewright.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\rimewright-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme
+Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "workspace\MCP-SETUP.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "workspace\*"; DestDir: "{userdocs}\Rimewright Workspace"; Flags: recursesubdirs createallsubdirs onlyifdoesntexist uninsneveruninstall; Tasks: workspace
 

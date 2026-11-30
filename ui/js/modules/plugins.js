@@ -7,12 +7,23 @@
     dirLabel.textContent = d.dir;
     list.innerHTML = '';
     if (!d.items.length) list.append(h('div', { class: 'empty' }, 'No plugins installed yet. Install the server first, or import a plugin below.'));
-    d.items.forEach((p) => list.append(h('div', { class: 'card plug hover' },
-      p.builtin ? h('div', { class: 'ic', style: 'padding:0;background:none', html: '<img src="img/boreal.png" style="width:100%;height:100%;border-radius:12px" alt="">' }) : h('div', { class: 'ic' }, p.kind === 'python' ? 'Py' : 'C'),
-      h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.builtin ? 'Boreal - Java-style tick control' : p.name),
-        h('div', { class: 'muted small' }, `${p.kind === 'python' ? 'Python plugin' : 'Native plugin'}  -  ${(p.size / 1048576).toFixed(2)} MB${p.builtin ? '  -  bundled' : ''}`)),
-      p.builtin ? h('div', { class: 'row', style: 'gap:8px;flex:none' }, h('button', { class: 'btn fit', onclick: () => B.openDetails({ title: 'Boreal', subtitle: 'Java-style tick control', repo: 'B1progame/boreal', from: 'plugins', text: '## What it does\nBoreal gives the server a Java-style `/btick` command: **freeze** the world while you keep moving, **step** tick by tick, **sprint**, and change the **rate**. It is bundled with Rimewright and loads as an Endstone plugin.\n\n## Commands\n- `/btick freeze` and `/btick unfreeze`\n- `/btick step <ticks>`\n- `/btick sprint <ticks>`\n- `/btick rate <tps>`' }) }, 'Details'), h('button', { class: 'btn fit', onclick: async () => { const c = await B.call('install_boreal'); B.toast(c ? 'Boreal updated to the bundled version.' : 'Boreal is already up to date.'); load(); } }, 'Reinstall'))
-        : h('button', { class: 'btn fit danger', onclick: async () => { await B.call('remove_plugin', { name: p.name }, 'Moved to plugins/.disabled (not deleted).'); load(); } }, 'Remove'))));
+    const setOn = async (p, on, cb) => {
+      try { await B.invoke('set_plugin_enabled', { name: p.name, enabled: on }); B.toast(`${p.builtin ? 'Boreal' : p.name} ${on ? 'enabled' : 'disabled'}. ${B.stats.phase === 'running' ? 'Restart the server to apply.' : 'It applies when the server starts.'}`); load(); }
+      catch (e) { cb.checked = !on; B.toast(String(e), true); }
+    };
+    const sorted = [...d.items].sort((a, b) => (b.builtin - a.builtin) || a.name.localeCompare(b.name));
+    sorted.forEach((p) => {
+      const cb = h('input', { type: 'checkbox' }); cb.checked = p.enabled; cb.onchange = () => setOn(p, cb.checked, cb);
+      const tog = h('label', { class: 'switch', title: p.enabled ? 'Enabled: click to disable' : 'Disabled: click to enable', style: 'flex:none' }, cb, h('span', { class: 'tg' }));
+      list.append(h('div', { class: 'card plug hover' + (p.enabled ? '' : ' plugoff') },
+        p.builtin ? h('div', { class: 'ic', style: 'padding:0;background:none', html: '<img src="img/boreal.png" style="width:100%;height:100%;border-radius:12px" alt="">' }) : h('div', { class: 'ic' }, p.kind === 'python' ? 'Py' : 'C'),
+        h('div', { class: 'grow' }, h('div', { class: 'nm' }, p.builtin ? 'Boreal - Java-style tick control' : p.name),
+          h('div', { class: 'muted small' }, `${p.kind === 'python' ? 'Python plugin' : 'Native plugin'}  -  ${(p.size / 1048576).toFixed(2)} MB${p.builtin ? '  -  bundled' : ''}${p.enabled ? '' : '  -  disabled'}`)),
+        p.builtin ? h('button', { class: 'btn fit', onclick: () => B.go('tick') }, 'Open page') : null,
+        p.builtin ? h('button', { class: 'btn fit', onclick: () => B.openDetails({ title: 'Boreal', subtitle: 'Java-style tick control', repo: 'B1progame/boreal', from: 'plugins', text: '## What it does\nBoreal gives the server a Java-style `/btick` command: **freeze** the world while you keep moving, **step** tick by tick, **sprint**, and change the **rate**.' }) }, 'Details') : null,
+        p.builtin ? h('button', { class: 'btn fit', onclick: async () => { const c = await B.call('install_boreal'); B.toast(c ? 'Boreal updated to the bundled version.' : 'Boreal is already up to date.'); load(); } }, 'Reinstall') : (p.enabled ? h('button', { class: 'btn fit danger', onclick: async () => { await B.call('remove_plugin', { name: p.name }, 'Moved to plugins/.disabled (not deleted).'); load(); } }, 'Remove') : null),
+        tog));
+    });
   }
 
   async function importPaths(paths) {

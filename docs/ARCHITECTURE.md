@@ -35,3 +35,12 @@ The UI groups results by product / account and has a search box. The scan is rea
 - Zip import uses `enclosed_name`; keep it. Local API needs the token; admin routes need the admin secret.
 - Keep strings free of personal data (user names, gamertags).
 - Release: bump version (tauri.conf.json, Cargo.toml, `installer\Rimewright.iss`), run `installer\build.ps1`, tag and publish a GitHub release; the in-app updater compares against the latest release of `B1progame/rimewright`.
+
+## Console Connect
+`src-tauri/src/dns.rs`: a small DNS server (UDP 53) for the home network. Names in the redirect list (Bedrock featured servers) get this PC's address; AAAA gets an empty answer; everything else is forwarded to an upstream resolver. Only private-network clients are answered. If Windows holds `0.0.0.0:53` (Internet Connection Sharing, Hyper-V), it binds each private IPv4 of the PC instead.
+`plugins/lobby`: the Python Endstone plugin `rimewright_lobby` (built into a wheel by `build_wheel.py`, embedded in the app). On join it shows the server list from `plugins/rimewright_lobby/config.json`, written by the app (`lobby_apply`), and transfers the player with `Player.transfer`.
+
+## Plugins on/off
+A plugin is disabled by moving its file to `plugins/.disabled/`. Boreal is re-installed on every start unless its file is in `.disabled`.
+
+See `ROADMAP.md` for the planned profile system (several servers at once).

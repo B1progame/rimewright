@@ -1,6 +1,6 @@
 [package]
 name = "rimewright"
-version = "0.3.2"
+version = "0.3.3"
 description = "Rimewright - modern server launcher and tick-control suite for Minecraft Bedrock"
 edition = "2021"
 default-run = "rimewright"
@@ -15,7 +15,7 @@ tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 window-vibrancy = "0.6"
-sysinfo = { version = "0.33", default-features = false, features = ["system"] }
+sysinfo = { version = "0.33", default-features = false, features = ["system", "network"] }
 sha2 = "0.10"
 base64 = "0.22"
 zip = { version = "2", default-features = false, features = ["deflate"] }

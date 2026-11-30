@@ -18,6 +18,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
 
+mod dns;
 mod net;
 mod packs;
 
@@ -64,6 +65,7 @@ struct Config {
     tick_affects_player: bool,
     auto_update_check: bool,
     auto_update_install: bool,
+    consoles: Value,
 }
 
 fn first_existing(cands: &[&str]) -> String {
@@ -108,6 +110,7 @@ impl Default for Config {
             tick_affects_player: true,
             auto_update_check: true,
             auto_update_install: true,
+            consoles: json!({}),
         }
     }
 }
@@ -420,7 +423,8 @@ fn install_plugin_files(inst: &Path) -> Result<bool, String> {
     fs::create_dir_all(&plugins).map_err(|e| e.to_string())?;
     let target = plugins.join(PLUGIN_FILE);
     let mut changed = false;
-    if fs::read(&target).map(|b| b != BOREAL_DLL).unwrap_or(true) {
+    let user_disabled = plugins.join(".disabled").join(PLUGIN_FILE).exists();
+    if !user_disabled && fs::read(&target).map(|b| b != BOREAL_DLL).unwrap_or(true) {
         fs::write(&target, BOREAL_DLL).map_err(|e| format!("plugin: {e}"))?;
         changed = true;
     }
@@ -530,7 +534,9 @@ fn install_server(app: AppHandle, st: State<AppState>) -> Result<(), String> {
 #[tauri::command]
 fn install_boreal(st: State<AppState>) -> Result<bool, String> {
     let cfg = st.cfg.lock().unwrap().clone();
-    install_plugin_files(&instance_dir(&cfg, &st.data_dir))
+    let inst = instance_dir(&cfg, &st.data_dir);
+    let _ = fs::remove_file(inst.join("plugins").join(".disabled").join(PLUGIN_FILE));
+    install_plugin_files(&inst)
 }
 
 #[tauri::command]
@@ -834,17 +840,37 @@ fn list_plugins(st: State<AppState>) -> Value {
     let cfg = st.cfg.lock().unwrap().clone();
     let dir = instance_dir(&cfg, &st.data_dir).join("plugins");
     let mut items = vec![];
-    if let Ok(rd) = fs::read_dir(&dir) {
-        for e in rd.flatten() {
-            let name = e.file_name().to_string_lossy().to_string();
-            let lower = name.to_lowercase();
-            if e.file_type().map(|t| t.is_file()).unwrap_or(false) && (lower.ends_with(".dll") || lower.ends_with(".whl")) {
-                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-                items.push(json!({ "name": name, "size": size, "builtin": name == PLUGIN_FILE, "kind": if lower.ends_with(".dll") { "native" } else { "python" } }));
+    for (folder, enabled) in [(dir.clone(), true), (dir.join(".disabled"), false)] {
+        if let Ok(rd) = fs::read_dir(&folder) {
+            for e in rd.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                let lower = name.to_lowercase();
+                if e.file_type().map(|t| t.is_file()).unwrap_or(false) && (lower.ends_with(".dll") || lower.ends_with(".whl")) {
+                    let size = e.metadata().map(|m| m.len()).unwrap_or(0);
+                    items.push(json!({ "name": name, "size": size, "enabled": enabled, "builtin": name == PLUGIN_FILE, "kind": if lower.ends_with(".dll") { "native" } else { "python" } }));
+                }
             }
         }
     }
     json!({ "dir": dir.to_string_lossy(), "items": items, "bundled_size": BOREAL_DLL.len() })
+}
+
+/// Switches a plugin on or off by moving its file between plugins/ and plugins/.disabled/. Nothing is deleted. Takes effect after a server restart.
+#[tauri::command]
+fn set_plugin_enabled(st: State<AppState>, name: String, enabled: bool) -> Result<(), String> {
+    if name.contains(['\\', '/']) || name.starts_with('.') {
+        return Err("bad name".into());
+    }
+    let cfg = st.cfg.lock().unwrap().clone();
+    let dir = instance_dir(&cfg, &st.data_dir).join("plugins");
+    let off = dir.join(".disabled");
+    fs::create_dir_all(&off).map_err(|e| e.to_string())?;
+    let (from, to) = if enabled { (off.join(&name), dir.join(&name)) } else { (dir.join(&name), off.join(&name)) };
+    if !from.exists() {
+        return Ok(());
+    }
+    let _ = fs::remove_file(&to);
+    fs::rename(from, to).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -967,6 +993,15 @@ fn main() {
             app.manage(state);
             apply_material(app.handle(), &m, t);
             save_cfg(&app.state::<AppState>());
+            // tidy up the installer an earlier update left in the temp folder
+            let _ = fs::remove_file(std::env::temp_dir().join("Rimewright-Setup.exe"));
+            {
+                let c = app.state::<AppState>().cfg.lock().unwrap().consoles.clone();
+                if c["enabled"].as_bool() == Some(true) {
+                    let hosts: Vec<String> = c["hosts"].as_array().map(|a| a.iter().filter_map(|h| h.as_str().map(|s| s.to_string())).collect()).unwrap_or_default();
+                    let _ = dns::dns_start(hosts, c["upstream"].as_str().unwrap_or("1.1.1.1").to_string(), c["ip"].as_str().unwrap_or("").to_string());
+                }
+            }
             start_background(app.handle().clone(), core.clone());
             if let Some(w) = app.get_webview_window("main") {
                 let app_h = app.handle().clone();
@@ -996,7 +1031,7 @@ fn main() {
             get_config, save_config, detect, install_server, install_boreal, server_start, server_stop, server_send, tick_cmd, get_logs,
             list_worlds, scan_bedrock_worlds, import_world, create_world, select_world, open_path, list_plugins, import_plugin, remove_plugin, set_material,
             packs::import_pack, packs::list_packs, packs::set_pack_enabled, packs::remove_pack, packs::list_studio_mods, packs::set_studio_mod_enabled,
-            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::mod_details, packs::open_mod_window, packs::mod_settings_get, packs::mod_settings_set, packs::fetch_readme, packs::open_url, net::mcp_info, net::mcp_test, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
+            packs::import_studio_mod, packs::mods_dir_path, packs::scan_bedrock_packs, packs::mod_details, dns::dns_start, dns::dns_stop, dns::dns_status, dns::lobby_apply, dns::lobby_installed, set_plugin_enabled, packs::open_mod_window, packs::mod_settings_get, packs::mod_settings_set, packs::fetch_readme, packs::open_url, net::mcp_info, net::mcp_test, packs::create_studio_mod, net::api_info, net::mod_events_since, net::check_update, net::download_update, net::allow_firewall
         ])
         .run(tauri::generate_context!())
         .expect("error while running Rimewright");
