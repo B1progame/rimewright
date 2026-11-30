@@ -64,11 +64,33 @@
 
   // ---- packs the server sends to console players
   const mb = (n) => (n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB');
+  async function addPacks(paths) {
+    let before = []; try { before = (await B.invoke('list_packs')).items.map((i) => i.uuid); } catch (e) { /* ignore */ }
+    let ok = 0;
+    for (const path of paths) { try { await B.invoke('import_pack', { path }); ok++; } catch (e) { B.toast(String(e), true); } }
+    try {
+      const after = (await B.invoke('list_packs')).items.filter((i) => !before.includes(i.uuid));
+      for (const p of after) await B.invoke('set_pack_enabled', { uuid: p.uuid, enabled: true });
+      if (ok) B.toast(`${after.length} pack${after.length === 1 ? '' : 's'} added and switched on for players. ${B.stats.phase === 'running' ? 'Restart the server to apply.' : 'Applies when the server starts.'}`);
+    } catch (e) { B.toast(String(e), true); }
+    drawPacks();
+  }
+  async function pickPacks() {
+    const sel = await window.__TAURI__.dialog.open({ multiple: true, filters: [{ name: 'Minecraft packs', extensions: ['mcpack', 'mcaddon', 'zip'] }] });
+    if (sel) addPacks(Array.isArray(sel) ? sel : [sel]);
+  }
+  async function setAllPacks(on) {
+    let d; try { d = await B.invoke('list_packs'); } catch (e) { return; }
+    for (const p of d.items) { try { await B.invoke('set_pack_enabled', { uuid: p.uuid, enabled: on }); } catch (e) { /* ignore */ } }
+    B.toast(on ? 'All packs are sent to players.' : 'No packs are sent to players.'); drawPacks();
+  }
   async function drawPacks() {
     if (!packsBox) return;
     let d; try { d = await B.invoke('list_packs'); } catch (e) { return; }
     packsBox.innerHTML = '';
-    if (!d.items.length) packsBox.append(h('div', { class: 'empty' }, 'No packs imported yet. Import a .mcpack, .mcaddon or .zip on the Mods page (Packs tab), then switch it on here.'));
+    const total = d.items.filter((i) => i.enabled).reduce((a, i) => a + i.size, 0);
+    packsBox.append(h('div', { class: 'muted small', style: 'margin-bottom:8px' }, d.items.length ? `${d.items.filter((i) => i.enabled).length} of ${d.items.length} packs are sent to players  -  ${mb(total)} in total` : ''));
+    if (!d.items.length) packsBox.append(h('div', { class: 'empty' }, 'No packs yet. Press "Add packs" and choose one or many .mcpack, .mcaddon or .zip files. They are switched on for players automatically.'));
     d.items.slice().sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === 'resource' ? -1 : 1)).forEach((p) => {
       const cb = h('input', { type: 'checkbox' }); cb.checked = p.enabled;
       cb.onchange = async () => { try { await B.invoke('set_pack_enabled', { uuid: p.uuid, enabled: cb.checked }); B.toast(cb.checked ? `"${p.name}" is sent to players. ${B.stats.phase === 'running' ? 'Restart the server to apply.' : 'Applies when the server starts.'}` : `"${p.name}" is no longer sent.`); } catch (e) { cb.checked = !cb.checked; B.toast(String(e), true); } };
@@ -163,7 +185,8 @@
         card('PACKS FOR CONSOLE PLAYERS',
           h('div', { class: 'muted small', style: 'margin-bottom:12px' }, 'A console cannot install packs itself, but it can receive them from a server. Switch a pack on here and every player who joins this server, including PlayStation, Xbox and Switch, is asked to download it automatically. No file handling on the console.'),
           reqSw, h('div', { style: 'height:14px' }), packsBox,
-          h('div', { class: 'row', style: 'margin-top:12px' }, h('button', { class: 'btn fit', onclick: () => B.go('mods') }, 'Import packs'), h('button', { class: 'btn fit', onclick: () => drawPacks() }, 'Refresh')),
+          h('div', { class: 'row', style: 'margin-top:12px;flex-wrap:wrap' }, h('button', { class: 'btn fit primary', onclick: pickPacks }, 'Add packs...'), h('button', { class: 'btn fit', onclick: () => B.go('mods') }, 'Import from Minecraft...'), h('button', { class: 'btn fit', onclick: () => setAllPacks(true) }, 'All on'), h('button', { class: 'btn fit', onclick: () => setAllPacks(false) }, 'All off'), h('button', { class: 'btn fit', onclick: () => drawPacks() }, 'Refresh')),
+          h('div', { class: 'aistat', style: 'margin-top:14px' }, 'PlayStation and other consoles: you cannot copy packs onto the console yourself, the game has no file access. What works is this: the first time a player joins, the console downloads the packs from this server and normally keeps them in its cache, so later joins are faster until you change a pack. Packs received this way apply on that server only, not in the own worlds of the console.'),
           h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Good to know: players who are sent on to another server get the packs of that server instead of these. Packs apply to the selected world and need a server restart. Some pack features may be limited on consoles, and very large packs download slowly.')));
       seg = h('div', { class: 'seg', style: 'margin-bottom:14px;max-width:760px' },
         h('button', { 'data-t': 'dns', onclick: () => setTab('dns') }, 'Way 1: DNS'), h('button', { 'data-t': 'friends', onclick: () => setTab('friends') }, 'Way 2: Friends tab'), h('button', { 'data-t': 'list', onclick: () => setTab('list') }, 'Server list'), h('button', { 'data-t': 'packs', onclick: () => { setTab('packs'); drawPacks(); } }, 'Console packs'));
